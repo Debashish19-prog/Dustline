@@ -4,3 +4,4 @@ pnpm-lock.yaml
 docs/references
 apps/client/public
 FABLE_PROMPT.md
+packages/shared/src/maps/*.json
