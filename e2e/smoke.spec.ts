@@ -14,13 +14,15 @@ const probe = <T>(page: Page, fn: (g: GameProbe) => T): Promise<T> =>
   page.evaluate(`(${fn.toString()})(window.__game)`) as Promise<T>;
 
 /** A fresh browser has no settings: skip the first-launch speed test and use the cheapest preset. */
-async function open(page: Page, user: number, extra = ''): Promise<void> {
+async function open(page: Page, user: number, room = ''): Promise<void> {
   await page.addInitScript(() => {
     if (!localStorage.getItem('dustline.settings.v1'))
       localStorage.setItem('dustline.settings.v1', JSON.stringify({ measured: 'low', quality: 'low' }));
   });
-  await page.goto(`/?dev=1&user=${user}&desktop=1${extra}`);
-  await expect(page.locator('.online')).toContainText('Signed in', { timeout: 60_000 });
+  await page.goto(`/?dev=1&user=${user}&desktop=1${room ? `&room=${room}` : ''}`);
+  // opened with a room code the game goes straight to that lobby, without stopping at the menu
+  if (room) await expect(page.locator('.lob')).toBeVisible({ timeout: 60_000 });
+  else await expect(page.locator('.online')).toContainText('Signed in', { timeout: 60_000 });
 }
 
 async function waitAlive(page: Page): Promise<void> {
@@ -31,7 +33,7 @@ async function waitAlive(page: Page): Promise<void> {
 test('the menu loads and signs the test player in', async ({ page }) => {
   await open(page, 11);
   await expect(page.locator('.logo')).toHaveText('DUSTLINE');
-  await expect(page.getByText('Practice vs bots')).toBeEnabled();
+  await expect(page.locator('.menu').getByText('Practice vs bots')).toBeEnabled();
   await page.getByText('Loadout', { exact: true }).click();
   await page.getByText('Wasp', { exact: true }).click();
   await expect(page.locator('.winfo h3')).toHaveText('Wasp');
@@ -43,7 +45,8 @@ test('the menu loads and signs the test player in', async ({ page }) => {
 
 test('a practice match starts, and the player can move and shoot', async ({ page }) => {
   await open(page, 12);
-  await page.getByText('Practice vs bots').click();
+  await page.locator('.menu').getByText('Practice vs bots').click();
+  await page.getByText('Start', { exact: true }).click();
   await waitAlive(page);
   // wait out the countdown
   await page.waitForTimeout(3500);
@@ -75,8 +78,7 @@ test('two players meet in a lobby and enter the same match', async ({ browser })
   const code = title.replace('ROOM', '').trim();
   expect(code).toMatch(/^[A-Z0-9]{3,8}$/);
 
-  await open(b, 22, `&room=${code}`);
-  await expect(b.locator('.lob')).toBeVisible();
+  await open(b, 22, code);
   await expect(a.locator('.slot:not(.empty)')).toHaveCount(2);
   await expect(b.locator('.slot.me')).toHaveCount(1);
 

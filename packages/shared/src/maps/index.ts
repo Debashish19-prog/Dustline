@@ -1,5 +1,6 @@
 import { buildMap } from './build';
 import dustYardJson from './dust-yard.json';
+import rustHarborJson from './rust-harbor.json';
 import type { BuiltMap, MapLayout } from './types';
 
 export * from './types';
@@ -8,7 +9,7 @@ export { collisionMesh, primToWorld } from './geometry';
 export { KIT_NAMES, PrimSink, expandPiece } from './kit';
 
 /** Order here is the map index on the wire. Append only. */
-const LAYOUTS: MapLayout[] = [dustYardJson as unknown as MapLayout];
+const LAYOUTS: MapLayout[] = [dustYardJson as unknown as MapLayout, rustHarborJson as unknown as MapLayout];
 
 export const MAP_IDS: readonly string[] = LAYOUTS.map((l) => l.id);
 export const MAP_NAMES: Readonly<Record<string, string>> = Object.fromEntries(

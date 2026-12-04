@@ -4,15 +4,18 @@
  */
 import {
   DEFAULT_MAP,
+  MAP_IDS,
   MAP_NAMES,
   MATCH,
   Msg,
   getMap,
   initPhysics,
+  type BotDifficulty,
   type LobbyState,
   type MatchEndMsg,
   type MatchStartMsg,
   type NoticeMsg,
+  type RoomSettings,
   type WeaponId,
   type WelcomeMsg,
 } from '@dustline/shared';
@@ -20,13 +23,14 @@ import * as THREE from 'three';
 import { audio } from './audio/Audio';
 import { Game } from './game/Game';
 import { ApiError, api, canSignIn, devUser, type ServerConfig } from './net/api';
-import { JoinFailure, RoomLink, type RoomHandlers } from './net/connection';
+import { CloseCode, JoinFailure, RoomLink, type RoomHandlers } from './net/connection';
 import { isPortrait, isTouch, urlParams } from './platform/device';
 import { settings } from './platform/settings';
 import { tg } from './platform/telegram';
 import { Gfx, qualityForCost } from './render/Renderer';
 import { weaponMaterial, weaponModel } from './render/weapons';
 import { HudEditor } from './ui/HudEditor';
+import { segmented } from './ui/controls';
 import { h } from './ui/dom';
 import { icon } from './ui/icons';
 import { busy, click, confirmBox, copyText, dialog, toast, type Dialog } from './ui/overlay';
@@ -41,6 +45,25 @@ import { stage } from './ui/stage';
 /** Remembers the room across a reload of the page, so a refresh mid-match drops the player back in. */
 const ROOM_KEY = 'dustline.room';
 const MENU_FOV = 58;
+/** Ways a room closes that mean "do not come back": normal close, leaving, kicked, replaced, room shut. */
+/** Join errors that trying again will not change: sign-in, banned, full, outdated client. */
+const REFUSED: ReadonlySet<number> = new Set([4401, 4403, 4409, 4426]);
+const DELIBERATE: ReadonlySet<number> = new Set([1000, 4000, CloseCode.Kicked, CloseCode.Replaced, CloseCode.RoomClosed]);
+const PRACTICE_KEY = 'dustline.practice';
+
+/** What the player chose for practice last time. */
+function readPractice(): { skill: BotDifficulty; kills: number; map: string } {
+  const out = { skill: 'normal' as BotDifficulty, kills: MATCH.scoreLimit as number, map: DEFAULT_MAP };
+  try {
+    const raw = JSON.parse(localStorage.getItem(PRACTICE_KEY) ?? 'null') as { skill?: unknown; kills?: unknown; map?: unknown } | null;
+    if (raw && (raw.skill === 'easy' || raw.skill === 'normal' || raw.skill === 'hard')) out.skill = raw.skill;
+    if (raw && typeof raw.kills === 'number' && (MATCH.scoreLimitOptions as readonly number[]).includes(raw.kills)) out.kills = raw.kills;
+    if (raw && typeof raw.map === 'string' && MAP_IDS.includes(raw.map)) out.map = raw.map;
+  } catch {
+    /* nothing stored, or storage blocked */
+  }
+  return out;
+}
 
 interface Overlay {
   el: HTMLElement;
@@ -68,6 +91,8 @@ export class App {
   private joining = false;
   /** A practice room starts by itself the first time its lobby arrives. */
   private autoStart = false;
+  private rejoining = false;
+  private practiceRules: Partial<RoomSettings> = {};
 
   private last = 0;
   private time = 0;
@@ -85,7 +110,7 @@ export class App {
     this.gfx.setFov(MENU_FOV);
     this.menu = new MenuScreen({
       friends: () => this.friendsDialog(),
-      practice: () => void this.practice(),
+      practice: () => this.practiceDialog(),
       loadout: () => this.openLoadout(),
       settings: () => this.openSettings(),
       stats: () => this.openOverlay(new StatsScreen(() => this.closeOverlay()), false),
@@ -329,6 +354,67 @@ export class App {
     );
   }
 
+  /** Practice asks only what matters for a warm-up: how good the bots are and how long it lasts. */
+  private practiceDialog(): void {
+    const saved = readPractice();
+    let skill: BotDifficulty = saved.skill;
+    let kills: number = saved.kills;
+    let map: string = saved.map;
+    const d = dialog(
+      h(
+        'div.panel.cut.dlg',
+        h('h3', 'Practice vs bots'),
+        h(
+          'div.opts',
+          h('label', 'Map'),
+          segmented(
+            MAP_IDS.map((id) => ({ value: id, label: MAP_NAMES[id] ?? id })),
+            map,
+            (v) => {
+              map = v;
+              this.loadMenuMap(v);
+            },
+          ),
+          h('label', 'Bot skill'),
+          segmented(
+            [
+              { value: 'easy' as BotDifficulty, label: 'Easy' },
+              { value: 'normal' as BotDifficulty, label: 'Normal' },
+              { value: 'hard' as BotDifficulty, label: 'Hard' },
+            ],
+            skill,
+            (v) => (skill = v),
+          ),
+          h('label', 'Kills to win'),
+          segmented(
+            MATCH.scoreLimitOptions.map((v) => ({ value: v as number, label: String(v) })),
+            kills,
+            (v) => (kills = v),
+          ),
+        ),
+        h('p', { style: 'margin:0' }, 'Seven bots fill both teams. Practice earns no XP.'),
+        h(
+          'button.btn.pri.cut',
+          {
+            style: 'justify-content:center',
+            onclick: () => {
+              click();
+              d.close();
+              try {
+                localStorage.setItem(PRACTICE_KEY, JSON.stringify({ skill, kills, map }));
+              } catch {
+                /* storage blocked: the choice just is not remembered */
+              }
+              void this.practice({ botDifficulty: skill, scoreLimit: kills, map });
+            },
+          },
+          icon('play'),
+          'Start',
+        ),
+      ),
+    );
+  }
+
   // --- rooms ---------------------------------------------------------------------------------------------
 
   private setBusy(text: string | null): void {
@@ -348,12 +434,13 @@ export class App {
     }
   }
 
-  private async practice(): Promise<void> {
+  private async practice(rules: Partial<RoomSettings> = {}): Promise<void> {
     if (!this.signedIn || this.joining) return;
     this.setBusy('SETTING UP PRACTICE');
     try {
       const { code } = await api.createRoom(true);
       this.autoStart = true;
+      this.practiceRules = rules;
       await this.join(code, false);
       if (this.link) this.setBusy('LOADING');
     } catch (e) {
@@ -383,6 +470,36 @@ export class App {
     }
   }
 
+  /** Tries to get back into a room after the connection died, for as long as the server holds the seat. */
+  private async rejoin(code: string, reason: string): Promise<void> {
+    if (this.rejoining) return;
+    this.rejoining = true;
+    const deadline = performance.now() + (this.welcome?.reconnectSec ?? 20) * 1000;
+    if (this.game) this.game.setConnected(false);
+    else toast('Connection lost. Reconnecting…', 'warn', 6000);
+    try {
+      for (;;) {
+        try {
+          const link = await RoomLink.join(code, this.handlers());
+          this.link = link;
+          link.send(Msg.Loadout, { primary: settings.current.primary });
+          if (!this.game) toast('Reconnected');
+          return;
+        } catch (e) {
+          // the room is gone, or it will not have this player back: no point trying again
+          const final = e instanceof JoinFailure && REFUSED.has(e.code);
+          const gone = e instanceof JoinFailure && /no longer exists/.test(e.message);
+          if (final || gone || performance.now() > deadline) break;
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+      this.cleanupRoom();
+      toast(reason || 'The connection to the room was lost.', 'warn', 4500);
+    } finally {
+      this.rejoining = false;
+    }
+  }
+
   private handlers(): RoomHandlers {
     return {
       welcome: (m) => {
@@ -404,8 +521,15 @@ export class App {
         if (this.game) this.game.setConnected(true);
         else toast('Reconnected');
       },
-      leave: (reason) => {
+      leave: (reason, code) => {
         this.link = null;
+        const room = this.lobby?.code ?? sessionStorage.getItem(ROOM_KEY);
+        // a socket that died (tunnel, lift, switching from Wi-Fi) is not a decision to leave: the server
+        // keeps the seat for a while, so go back for it
+        if (room && !DELIBERATE.has(code)) {
+          void this.rejoin(room, reason);
+          return;
+        }
         this.cleanupRoom();
         if (reason) toast(reason, 'warn', 4500);
       },
@@ -432,6 +556,7 @@ export class App {
       this.endScreen = null;
       if (this.autoStart && m.practice && m.hostId === you) {
         this.autoStart = false;
+        this.link?.send(Msg.Settings, this.practiceRules);
         this.link?.send(Msg.Start);
         return;
       }

@@ -322,19 +322,20 @@ export class Input {
   attachDesktop(canvas: HTMLElement): void {
     this.canvas = canvas;
     const keyDown = (e: KeyboardEvent): void => {
-      if (e.repeat) return;
       if (e.code === 'Escape') {
         // with the mouse captured the browser releases it, and that pauses (see pointerlockchange);
         // without it, Esc is the pause key itself
-        if (!this.locked) this.onPause?.();
+        if (!this.locked && !e.repeat) this.onPause?.();
         return;
       }
       if (!this.enabled) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      // auto-repeat still counts as held: a key kept down through a death and respawn keeps working
       this.keys.add(e.code);
       const a = this.actionFor(e.code);
       if (a || e.code === 'Tab') e.preventDefault();
+      if (e.repeat) return;
       if (!a) {
         if (e.code === 'Digit1') this.sidearm = false;
         else if (e.code === 'Digit2') this.sidearm = true;
