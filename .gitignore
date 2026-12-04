@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+data/
+coverage/
+playwright-report/
+test-results/
+.vite/
+*.log
+.DS_Store
+# raw art sources stay out of git; only built assets are committed
+assets-src/

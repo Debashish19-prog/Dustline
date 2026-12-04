@@ -1,0 +1,43 @@
+{
+  "name": "dustline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dustline: an original 4v4 team shooter that runs as a Telegram Mini App.",
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c cyan,yellow \"pnpm --filter @dustline/server dev\" \"pnpm --filter @dustline/client dev\"",
+    "dev:server": "pnpm --filter @dustline/server dev",
+    "dev:client": "pnpm --filter @dustline/client dev",
+    "build": "pnpm --filter @dustline/client build && pnpm --filter @dustline/server build",
+    "start": "node apps/server/dist/index.js",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "harness": "tsx tools/netcode-harness.ts",
+    "loadtest": "tsx tools/loadtest.ts",
+    "build-assets": "tsx tools/build-assets.ts",
+    "e2e": "playwright test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.7",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

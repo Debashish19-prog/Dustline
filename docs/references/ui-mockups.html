@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dustline UI Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Inter:wght@400;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Dustline UI layout mockups. Landscape phone, 844x390 CSS px (iPhone 14 class).
+   Original design for this project. Scene art is a placeholder: only the layout,
+   colours, type and HUD components are the reference. */
+:root{--sand:#f3d9a4;--gold:#ffd23f;--gold2:#b8890a;--blue:#2f8cff;--red:#ff4545;--glass:rgba(10,14,20,.66);--line:rgba(255,255,255,.22);--ink:#f4f6f8;--mute:#aab4be}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:#0b0d10;font-family:Rajdhani,system-ui,sans-serif;color:var(--ink)}
+.screen{position:relative;width:844px;height:390px;overflow:hidden;margin-bottom:40px;background:#111}
+.bg{position:absolute;inset:0;width:100%;height:100%}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cut{clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.btn{display:flex;align-items:center;gap:10px;height:44px;padding:0 18px;font:700 17px Rajdhani,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);background:var(--glass);border-left:3px solid var(--gold)}
+.btn.pri{background:linear-gradient(180deg,#ffe07a,var(--gold));color:#1a1400;border-left:0;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;background:var(--glass);border:1px solid var(--line);font:600 14px Rajdhani,sans-serif;border-radius:4px}
+.av{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 14px Inter,sans-serif;color:#0b0d10;flex:none}
+
+/* 1 main menu */
+.m-left{position:absolute;left:48px;top:34px;width:300px}
+.logo{margin:0;font:400 58px/1 "Black Ops One",sans-serif;color:var(--sand);letter-spacing:.02em;text-shadow:0 3px 0 #6b4a22,0 8px 18px rgba(0,0,0,.6)}
+.sub{margin:6px 0 22px;font:700 15px Rajdhani,sans-serif;letter-spacing:.32em;color:#ffcf8a}
+.menu{display:grid;gap:9px;width:270px}
+.pcard{position:absolute;right:44px;top:22px;display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--glass);border:1px solid var(--line);border-radius:6px}
+.pcard b{display:block;font:700 16px Rajdhani,sans-serif;line-height:1}
+.lv{font:700 12px Rajdhani,sans-serif;color:#1a1400;background:var(--gold);padding:1px 6px;border-radius:3px}
+.xpb{width:120px;height:5px;background:rgba(255,255,255,.18);margin-top:5px;border-radius:3px;overflow:hidden}
+.xpb i{display:block;height:100%;width:64%;background:var(--gold)}
+.mapcard{position:absolute;right:44px;bottom:22px;width:230px;padding:10px 12px;background:var(--glass);border:1px solid var(--line);border-radius:6px}
+.mapcard small{display:block;font:600 12px Rajdhani,sans-serif;color:var(--mute);letter-spacing:.12em;text-transform:uppercase}
+.mapcard b{display:block;font:700 20px Rajdhani,sans-serif;line-height:1.1}
+.mapcard span{font:600 13px Rajdhani,sans-serif;color:#ffcf8a}
+.online{position:absolute;left:48px;bottom:18px;font:600 14px Rajdhani,sans-serif;color:#d9e2ea;display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 3px rgba(61,220,132,.25)}
+
+/* 2 lobby */
+.lob{background:radial-gradient(500px 300px at 20% 40%,rgba(47,140,255,.22),transparent 70%),radial-gradient(500px 300px at 80% 40%,rgba(255,69,69,.2),transparent 70%),linear-gradient(180deg,#141a22,#0b0e13)}
+.ltop{position:absolute;left:44px;right:44px;top:14px;display:flex;align-items:center;gap:8px}
+.ltop h2{margin:0 8px 0 4px;font:700 22px Rajdhani,sans-serif;letter-spacing:.08em}
+.ltop .sp{flex:1}
+.teams{position:absolute;left:44px;right:44px;top:58px;display:grid;grid-template-columns:1fr 56px 1fr;gap:10px;align-items:start}
+.team h3{margin:0 0 6px;height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font:700 17px Rajdhani,sans-serif;letter-spacing:.14em}
+.team.b h3{background:linear-gradient(90deg,var(--blue),rgba(47,140,255,.25))}
+.team.r h3{background:linear-gradient(270deg,var(--red),rgba(255,69,69,.25));flex-direction:row-reverse}
+.slot{display:flex;align-items:center;gap:9px;height:44px;padding:0 10px;margin-bottom:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.team.b .slot{border-left:3px solid var(--blue)}
+.team.r .slot{border-right:3px solid var(--red)}
+.slot b{font:700 16px Rajdhani,sans-serif;flex:1;display:flex;align-items:center;gap:6px}
+.slot small{font:600 12px Rajdhani,sans-serif;color:var(--mute)}
+.ok{font:700 12px Rajdhani,sans-serif;color:#3ddc84;letter-spacing:.08em}
+.no{font:700 12px Rajdhani,sans-serif;color:#ff9a9a;letter-spacing:.08em}
+.slot.empty{justify-content:center;border-style:dashed;color:var(--mute);font:600 14px Rajdhani,sans-serif;background:transparent}
+.vs{align-self:center;display:grid;place-items:center;width:56px;height:56px;margin-top:60px;font:400 24px "Black Ops One",sans-serif;color:var(--sand);background:#0b0e13;border:2px solid var(--line);transform:rotate(45deg)}
+.vs span{transform:rotate(-45deg)}
+.lbot{position:absolute;left:44px;right:44px;bottom:14px;display:flex;align-items:center;gap:8px}
+.lbot .btn{height:40px;font-size:15px;padding:0 14px}
+.lbot .sp{flex:1}
+.lbot .pri{height:46px;font-size:19px;padding:0 26px}
+.rdy{font:600 14px Rajdhani,sans-serif;color:var(--mute);margin-right:6px}
+
+/* 3 HUD */
+.score{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:grid;justify-items:center;gap:2px}
+.score .row{display:flex;align-items:stretch;height:30px;font:700 20px Rajdhani,sans-serif}
+.score .t{display:grid;place-items:center;width:52px}
+.score .tb{background:var(--blue)}
+.score .tr{background:var(--red)}
+.score .clk{display:grid;place-items:center;width:66px;background:rgba(10,14,20,.78);font-size:18px}
+.score small{font:600 11px Rajdhani,sans-serif;color:#eef;text-shadow:0 1px 2px #000;letter-spacing:.1em}
+.mini{position:absolute;left:46px;top:10px;width:92px;height:92px;border-radius:50%;background:rgba(10,14,20,.62);border:2px solid rgba(255,255,255,.4);overflow:hidden}
+.mini svg{width:100%;height:100%}
+.net{position:absolute;left:46px;top:106px;font:600 11.5px Rajdhani,sans-serif;color:#e8eef3;text-shadow:0 1px 2px #000}
+.feed{position:absolute;right:92px;top:10px;display:grid;gap:3px;justify-items:end}
+.feed div{display:flex;align-items:center;gap:6px;height:22px;padding:0 8px;background:rgba(10,14,20,.6);font:700 13px Rajdhani,sans-serif}
+.fb{color:#7cb8ff}.fr{color:#ff8a8a}.fy{color:var(--gold)}
+.feed svg{width:28px;height:12px;fill:#e8eef3;stroke:none}
+.tbtn{position:absolute;top:10px;display:grid;place-items:center;width:36px;height:36px;background:rgba(10,14,20,.62);border:1px solid rgba(255,255,255,.3);border-radius:6px;color:#fff}
+.xh{position:absolute;left:422px;top:188px;width:0;height:0}
+.xh i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+.kill{position:absolute;left:50%;top:248px;transform:translateX(-50%);text-align:center;text-shadow:0 2px 4px rgba(0,0,0,.7)}
+.kill b{display:block;font:700 28px/1 Rajdhani,sans-serif;color:var(--gold)}
+.kill span{font:700 13px Rajdhani,sans-serif;letter-spacing:.14em}
+.kill em{font-style:normal;color:#ff6b6b}
+.joy{position:absolute;left:62px;bottom:22px;width:112px;height:112px;border-radius:50%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.35)}
+.joy i{position:absolute;left:44px;top:22px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.7)}
+.sprint{position:absolute;left:100px;bottom:142px;color:#fff;opacity:.7}
+.cb{position:absolute;display:grid;place-items:center;border-radius:50%;background:rgba(10,14,20,.5);border:2px solid rgba(255,255,255,.45);color:#fff}
+.cb.fire{background:rgba(255,69,69,.35);border-color:rgba(255,170,170,.85)}
+.cb small{position:absolute;right:-2px;top:-2px;display:grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--gold);color:#1a1400;font:700 11px Rajdhani,sans-serif}
+.wcard{position:absolute;right:44px;bottom:178px;display:flex;align-items:center;gap:10px;padding:5px 10px;background:rgba(10,14,20,.6);border:1px solid rgba(255,255,255,.25);border-radius:6px}
+.wcard b{display:block;font:700 12px Rajdhani,sans-serif;letter-spacing:.1em;color:var(--mute)}
+.wcard strong{font:700 22px/1 Rajdhani,sans-serif}
+.wcard strong span{font-size:14px;color:var(--mute)}
+.hp{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;font:700 18px Rajdhani,sans-serif;text-shadow:0 1px 2px #000}
+.hp .bar{width:180px;height:9px;background:rgba(10,14,20,.6);border:1px solid rgba(255,255,255,.35)}
+.hp .bar i{display:block;height:100%;width:72%;background:linear-gradient(90deg,#7cb8ff,var(--blue))}
+
+/* 4 match end */
+.end{background:radial-gradient(520px 260px at 50% 0%,rgba(47,140,255,.4),transparent 70%),linear-gradient(180deg,#121a26,#0a0d12)}
+.vic{position:absolute;left:0;right:0;top:12px;text-align:center}
+.vic h2{margin:0;font:400 46px/1 "Black Ops One",sans-serif;color:#cfe4ff;text-shadow:0 3px 0 #1d4f99,0 0 24px rgba(47,140,255,.6);letter-spacing:.06em}
+.vic p{margin:2px 0 0;font:700 15px Rajdhani,sans-serif;letter-spacing:.14em;color:#9cc7ff}
+.mvp{position:absolute;left:44px;top:88px;width:190px;padding:12px;background:linear-gradient(180deg,rgba(255,210,63,.18),rgba(10,14,20,.7));border:1px solid rgba(255,210,63,.55);text-align:center}
+.mvp .av{width:58px;height:58px;font-size:24px;margin:2px auto 6px;box-shadow:0 0 0 3px var(--gold)}
+.mvp small{display:block;font:700 12px Rajdhani,sans-serif;letter-spacing:.2em;color:var(--gold)}
+.mvp b{display:block;font:700 22px/1.1 Rajdhani,sans-serif}
+.mvp ul{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.mvp li{font:600 11px Rajdhani,sans-serif;color:var(--mute)}
+.mvp li strong{display:block;font:700 18px Rajdhani,sans-serif;color:#fff}
+.sb{position:absolute;left:250px;right:44px;top:88px;font:600 13px Rajdhani,sans-serif}
+.sb table{width:100%;border-collapse:collapse}
+.sb th{font:700 11px Rajdhani,sans-serif;letter-spacing:.12em;color:var(--mute);text-align:right;padding:0 8px 3px}
+.sb th:first-child,.sb td:first-child{text-align:left}
+.sb td{height:23px;padding:0 8px;text-align:right;font-variant-numeric:tabular-nums}
+.sb tr.b td{background:rgba(47,140,255,.16)}
+.sb tr.r td{background:rgba(255,69,69,.14)}
+.sb tr.b td:first-child{border-left:3px solid var(--blue)}
+.sb tr.r td:first-child{border-left:3px solid var(--red)}
+.sb tr.me td{background:rgba(255,210,63,.2)}
+.sb tr.gap td{height:5px;background:none}
+.ebot{position:absolute;left:44px;right:44px;bottom:12px;display:flex;align-items:center;gap:10px}
+.ebot .xp{flex:1;font:700 14px Rajdhani,sans-serif}
+.ebot .xp .xpb{width:100%;height:7px}
+.ebot .xp .xpb i{width:82%}
+.ebot .btn{height:42px;font-size:16px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+<symbol id="gun" viewBox="0 0 56 24"><path d="M2 9h30l3-3h8v3h11v4H43l-2 2h-6l-3 8h-6l2-8H14l-3 5H4l2-6H2z"/></symbol>
+<symbol id="head" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8 21v-4h8v4"/></symbol>
+<symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+<symbol id="i-bullet" viewBox="0 0 24 24"><path d="M9 21V10c0-4 3-7 3-7s3 3 3 7v11z"/><path d="M9 16h6"/></symbol>
+<symbol id="i-scope" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6M6 19l6-6 6 6"/></symbol>
+<symbol id="i-crouch" viewBox="0 0 24 24"><path d="M6 8l6 6 6-6M5 19h14"/></symbol>
+<symbol id="i-nade" viewBox="0 0 24 24"><circle cx="11" cy="14" r="6.5"/><path d="M11 7.5V5h4l3 3M15 5l-1-2"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.3 3.3 0 010 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></symbol>
+<symbol id="i-cross" viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></symbol>
+</svg>
+
+<!-- 1 MAIN MENU -->
+<section class="screen" id="s1">
+  <svg class="bg" viewBox="0 0 844 390" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2a44"/><stop offset=".5" stop-color="#9c5a66"/><stop offset=".76" stop-color="#ef9f5a"/><stop offset="1" stop-color="#f6c27a"/></linearGradient>
+      <radialGradient id="sunG"><stop offset="0" stop-color="#fff3c4"/><stop offset=".3" stop-color="#ffd27a" stop-opacity=".85"/><stop offset="1" stop-color="#ff9a4a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4b33"/><stop offset="1" stop-color="#2c1a12"/></linearGradient>
+      <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a0c14" stop-opacity=".82"/><stop offset=".5" stop-color="#0a0c14" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="844" height="390" fill="url(#dusk)"/>
+    <circle cx="610" cy="262" r="150" fill="url(#sunG)"/>
+    <circle cx="610" cy="262" r="24" fill="#fff1c9"/>
+    <path d="M0 268L80 240 150 254 230 222 320 250 420 230 520 258 610 238 700 252 790 228 844 240V390H0z" fill="#8c5d63" opacity=".7"/>
+    <g fill="#6b4250"><rect x="20" y="260" width="40" height="30"/><rect x="64" y="268" width="26" height="22"/><rect x="95" y="252" width="50" height="38"/><rect x="150" y="264" width="30" height="26"/><rect x="185" y="256" width="60" height="34"/><rect x="250" y="246" width="24" height="44"/><rect x="280" y="262" width="46" height="28"/><rect x="330" y="254" width="38" height="36"/><rect x="372" y="266" width="56" height="24"/><rect x="433" y="250" width="30" height="40"/><rect x="470" y="260" width="44" height="30"/><rect x="520" y="268" width="28" height="22"/><rect x="552" y="256" width="60" height="34"/><rect x="616" y="262" width="36" height="28"/><rect x="656" y="250" width="48" height="40"/><rect x="708" y="264" width="30" height="26"/><rect x="742" y="258" width="52" height="32"/><rect x="798" y="262" width="46" height="28"/></g>
+    <g fill="#2a1a22"><rect x="0" y="258" width="96" height="64"/><rect x="98" y="274" width="58" height="48"/><rect x="160" y="242" width="120" height="80"/><rect x="284" y="266" width="64" height="56"/><rect x="352" y="230" width="36" height="92"/><rect x="392" y="262" width="90" height="60"/><rect x="486" y="276" width="70" height="46"/><rect x="560" y="250" width="110" height="72"/><rect x="674" y="268" width="60" height="54"/><rect x="738" y="256" width="106" height="66"/><rect x="176" y="234" width="18" height="8"/><rect x="580" y="242" width="22" height="8"/><path d="M220 242v-26M214 222h12M366 230v-18" stroke="#2a1a22" stroke-width="2"/><circle cx="626" cy="238" r="8"/><path d="M440 262v-30M470 262v-30" stroke="#2a1a22" stroke-width="3"/><rect x="432" y="208" width="46" height="26" rx="6"/><path d="M790 256V150M716 154h128M736 154v40" stroke="#2a1a22" stroke-width="4"/></g>
+    <rect y="318" width="844" height="72" fill="url(#sand)"/>
+    <g fill="#1e130e"><ellipse cx="690" cy="372" rx="34" ry="12"/><ellipse cx="740" cy="372" rx="34" ry="12"/><ellipse cx="715" cy="356" rx="34" ry="12"/><ellipse cx="790" cy="372" rx="34" ry="12"/><rect x="560" y="330" width="56" height="50"/><rect x="600" y="300" width="40" height="40"/></g>
+    <path d="M560 330l56 50M616 330l-56 50" stroke="#3a261b" stroke-width="3"/>
+    <rect width="844" height="390" fill="url(#shade)"/>
+  </svg>
+  <div class="m-left">
+    <h1 class="logo">DUSTLINE</h1>
+    <p class="sub">4V4 TEAM SHOOTER</p>
+    <div class="menu">
+      <div class="btn pri cut"><svg class="i"><use href="#i-users"/></svg>Play with friends</div>
+      <div class="btn cut"><svg class="i"><use href="#i-bot"/></svg>Practice vs bots</div>
+      <div class="btn cut"><svg class="i" viewBox="0 0 56 24" style="width:26px;fill:currentColor;stroke:none"><use href="#gun"/></svg>Loadout</div>
+      <div class="btn cut"><svg class="i"><use href="#i-gear"/></svg>Settings</div>
+    </div>
+  </div>
+  <div class="pcard"><span class="av" style="background:#ffd23f">R</span><div><b>Ravi <span class="lv">LV 12</span></b><div class="xpb"><i></i></div></div></div>
+  <div class="mapcard cut"><small>Next map</small><b>Dust Yard</b><span>Team Deathmatch, first to 40</span></div>
+  <div class="online"><span class="dot"></span>5 friends in the group are online</div>
+</section>
+
+<!-- 2 TEAM LOBBY -->
+<section class="screen lob" id="s2">
+  <div class="ltop">
+    <span class="chip"><svg class="i"><use href="#i-back"/></svg></span>
+    <h2>ROOM KX7Q</h2>
+    <span class="chip">Dust Yard</span><span class="chip">Team Deathmatch</span><span class="chip">40 kills or 8:00</span>
+    <span class="sp"></span>
+    <span class="chip"><svg class="i"><use href="#i-gear"/></svg>Host settings</span>
+  </div>
+  <div class="teams">
+    <div class="team b">
+      <h3><span>BLUE</span><span>3 / 4</span></h3>
+      <div class="slot"><span class="av" style="background:#ffd23f">R</span><b>Ravi <svg class="i" style="color:#ffd23f;fill:#ffd23f;width:15px"><use href="#i-crown"/></svg></b><small>LV 12</small><span class="ok">READY</span></div>
+      <div class="slot"><span class="av" style="background:#7cb8ff">Z</span><b>Zoya</b><small>LV 9</small><span class="ok">READY</span></div>
+      <div class="slot"><span class="av" style="background:#ff8fc7">A</span><b>Arjun</b><small>LV 15</small><span class="ok">READY</span></div>
+      <div class="slot empty">+ Join Blue</div>
+    </div>
+    <div class="vs"><span>VS</span></div>
+    <div class="team r">
+      <h3><span>RED</span><span>4 / 4</span></h3>
+      <div class="slot"><span class="av" style="background:#ffa36b">K</span><b>Kabir</b><small>LV 11</small><span class="ok">READY</span></div>
+      <div class="slot"><span class="av" style="background:#6be0a8">M</span><b>Meera</b><small>LV 7</small><span class="no">NOT READY</span></div>
+      <div class="slot"><span class="av" style="background:#c7a2ff">D</span><b>Dev</b><small>LV 13</small><span class="ok">READY</span></div>
+      <div class="slot"><span class="av" style="background:#8a96a3"><svg class="i" style="width:16px"><use href="#i-bot"/></svg></span><b>Bot</b><small>Normal</small><span class="ok">READY</span></div>
+    </div>
+  </div>
+  <div class="lbot">
+    <div class="btn cut">Switch team</div>
+    <div class="btn cut">Shuffle</div>
+    <div class="btn cut">Add bot</div>
+    <span class="sp"></span>
+    <span class="rdy">6 of 7 ready</span>
+    <div class="btn pri cut">Start match</div>
+  </div>
+</section>
+
+<!-- 3 IN-MATCH HUD -->
+<section class="screen" id="s3">
+  <svg class="bg" viewBox="0 0 844 390" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fa9d1"/><stop offset="1" stop-color="#e8dcc2"/></linearGradient>
+      <linearGradient id="gr2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfae7c"/><stop offset="1" stop-color="#9c7445"/></linearGradient>
+      <linearGradient id="wl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a77d51"/><stop offset="1" stop-color="#d4ae7d"/></linearGradient>
+      <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5158"/><stop offset="1" stop-color="#1f2327"/></linearGradient>
+    </defs>
+    <rect width="844" height="390" fill="url(#sky2)"/>
+    <g fill="#c8b08c" opacity=".85"><rect x="230" y="150" width="60" height="42"/><rect x="292" y="160" width="40" height="32"/><rect x="520" y="146" width="70" height="46"/><rect x="590" y="158" width="36" height="34"/><rect x="340" y="166" width="26" height="26"/></g>
+    <polygon points="0,192 844,192 844,390 0,390" fill="url(#gr2)"/>
+    <polygon points="404,192 440,192 700,390 160,390" fill="#d9bd90" opacity=".55"/>
+    <polygon points="0,30 214,148 214,226 0,344" fill="url(#wl)"/>
+    <g fill="#5a3f28" opacity=".75"><polygon points="40,96 90,122 90,170 40,152"/><polygon points="130,140 168,158 168,196 130,184"/></g>
+    <polygon points="214,148 230,152 230,222 214,226" fill="#8f6a44"/>
+    <polygon points="600,100 790,100 790,206 600,206" fill="#d8b98c"/>
+    <polygon points="790,100 844,80 844,226 790,206" fill="#b8956a"/>
+    <g fill="#5a3f28" opacity=".75"><rect x="622" y="122" width="36" height="28"/><rect x="700" y="122" width="36" height="28"/><rect x="660" y="160" width="40" height="46"/></g>
+    <rect x="470" y="174" width="44" height="40" fill="#8d6a3f"/><rect x="486" y="152" width="32" height="24" fill="#a17a48"/>
+    <path d="M470 174l44 40M514 174l-44 40" stroke="#6e512e" stroke-width="2"/>
+    <g fill="#8d7b5c"><ellipse cx="330" cy="218" rx="20" ry="7"/><ellipse cx="358" cy="218" rx="20" ry="7"/><ellipse cx="344" cy="210" rx="20" ry="7"/></g>
+    <g transform="translate(422 160)">
+      <path d="M-7 -14a6 6 0 1112 0 6 6 0 01-12 0zM-12 -6h22l3 22-5 1-2 22h-6l-2-16-2 16h-6l-1-22-5-1z" fill="#3a3530" stroke="#ff4545" stroke-width="2.2"/>
+      <rect x="-14" y="-34" width="26" height="4" fill="#1a1a1a"/><rect x="-14" y="-34" width="11" height="4" fill="#ff4545"/>
+      <text x="-1" y="-38" text-anchor="middle" font-family="Rajdhani" font-weight="700" font-size="11" fill="#ff8a8a" stroke="#000" stroke-width="2.5" paint-order="stroke">Kabir</text>
+    </g>
+    <polygon points="560,292 676,236 702,252 600,318" fill="url(#metal)"/>
+    <polygon points="574,286 590,278 596,290 580,298" fill="#202428"/>
+    <line x1="560" y1="292" x2="520" y2="314" stroke="#24282c" stroke-width="7" stroke-linecap="round"/>
+    <polygon points="660,250 844,288 844,390 650,390 610,322" fill="url(#metal)"/>
+    <polygon points="690,226 760,244 752,268 684,252" fill="#2b3035"/><circle cx="700" cy="240" r="9" fill="#6fc3ff" opacity=".55"/>
+    <polygon points="700,300 742,312 724,370 682,356" fill="#2a2e33"/>
+    <path d="M612 306c18-14 44-22 62-12 6 14-4 30-22 38-18 6-38 2-44-10z" fill="#b08860"/>
+    <path d="M770 318c24-6 52 2 74 16v56h-88c-10-20-8-52 14-72z" fill="#9c7650"/>
+  </svg>
+  <div class="mini"><svg viewBox="0 0 92 92"><g stroke="rgba(255,255,255,.35)" stroke-width="5" fill="none"><path d="M10 30h40v30M60 10v26h24M20 70h50"/></g><polygon points="46,40 52,54 46,51 40,54" fill="#ffd23f"/><polygon points="30,62 34,70 30,68 26,70" fill="#7cb8ff"/><polygon points="64,58 68,66 64,64 60,66" fill="#7cb8ff"/><circle cx="50" cy="20" r="4" fill="#ff4545"/></svg></div>
+  <div class="net">42 ms &nbsp; 60 FPS</div>
+  <div class="score"><div class="row"><span class="t tb">23</span><span class="clk">7:42</span><span class="t tr">19</span></div><small>FIRST TO 40</small></div>
+  <div class="feed">
+    <div><span class="fb">Zoya</span><svg viewBox="0 0 56 24"><use href="#gun"/></svg><span class="fr">Dev</span></div>
+    <div><span class="fr">Meera</span><svg viewBox="0 0 24 24" style="width:14px"><use href="#head"/></svg><span class="fb">Arjun</span></div>
+    <div><span class="fy">You</span><svg viewBox="0 0 56 24"><use href="#gun"/></svg><span class="fr">Kabir</span></div>
+  </div>
+  <div class="tbtn" style="right:44px"><svg class="i"><use href="#i-pause"/></svg></div>
+  <div class="tbtn" style="right:44px;top:52px"><svg class="i"><use href="#i-list"/></svg></div>
+  <div class="xh">
+    <i style="left:-1px;top:-16px;width:2px;height:9px"></i><i style="left:-1px;top:7px;width:2px;height:9px"></i><i style="left:-16px;top:-1px;width:9px;height:2px"></i><i style="left:7px;top:-1px;width:9px;height:2px"></i>
+    <i style="left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%"></i>
+    <svg style="position:absolute;left:-22px;top:-22px;width:44px;height:44px;overflow:visible" viewBox="-22 -22 44 44"><path d="M-14 -14l6 6M14 -14l-6 6M-14 14l6 -6M14 14l-6 -6" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M-54 -26a60 60 0 000 52" stroke="#ff4545" stroke-width="6" fill="none" opacity=".8" stroke-linecap="round"/></svg>
+  </div>
+  <div class="kill"><b>+125</b><span>ENEMY KILLED <em>HEADSHOT</em></span></div>
+  <svg class="i sprint" style="width:22px;height:22px"><use href="#i-up"/></svg>
+  <div class="joy"><i></i></div>
+  <div class="cb fire" style="left:200px;bottom:118px;width:52px;height:52px"><svg class="i"><use href="#i-bullet"/></svg></div>
+  <div class="hp"><svg class="i" style="fill:#fff;stroke:none;width:16px"><use href="#i-cross"/></svg><div class="bar"><i></i></div>72</div>
+  <div class="wcard"><svg viewBox="0 0 56 24" style="width:44px;height:19px;fill:#e8eef3"><use href="#gun"/></svg><div><b>RANGER AR</b><strong>24 <span>/ 90</span></strong></div><svg class="i" style="color:#aab4be"><use href="#i-swap"/></svg></div>
+  <div class="cb fire" style="right:44px;bottom:26px;width:88px;height:88px"><svg class="i" style="width:30px;height:30px"><use href="#i-bullet"/></svg></div>
+  <div class="cb" style="right:144px;bottom:40px;width:56px;height:56px"><svg class="i" style="width:24px;height:24px"><use href="#i-scope"/></svg></div>
+  <div class="cb" style="right:58px;bottom:124px;width:50px;height:50px"><svg class="i"><use href="#i-up"/></svg></div>
+  <div class="cb" style="right:126px;bottom:112px;width:44px;height:44px"><svg class="i"><use href="#i-reload"/></svg></div>
+  <div class="cb" style="right:206px;bottom:96px;width:44px;height:44px"><svg class="i"><use href="#i-nade"/></svg><small>1</small></div>
+  <div class="cb" style="right:212px;bottom:24px;width:44px;height:44px"><svg class="i"><use href="#i-crouch"/></svg></div>
+</section>
+
+<!-- 4 MATCH END -->
+<section class="screen end" id="s4">
+  <div class="vic"><h2>VICTORY</h2><p>BLUE WINS 40 TO 33</p></div>
+  <div class="mvp cut"><small>MATCH MVP</small><span class="av" style="background:#7cb8ff">Z</span><b>Zoya</b><ul><li><strong>18</strong>Kills</li><li><strong>4</strong>Deaths</li><li><strong>6</strong>Heads</li></ul></div>
+  <div class="sb"><table>
+    <thead><tr><th>PLAYER</th><th>K</th><th>D</th><th>A</th><th>SCORE</th><th>PING</th></tr></thead>
+    <tbody>
+      <tr class="b"><td>Zoya</td><td>18</td><td>4</td><td>3</td><td>2,140</td><td>38</td></tr>
+      <tr class="b me"><td>Ravi (you)</td><td>11</td><td>7</td><td>5</td><td>1,465</td><td>42</td></tr>
+      <tr class="b"><td>Arjun</td><td>8</td><td>9</td><td>6</td><td>1,150</td><td>55</td></tr>
+      <tr class="b"><td>Bot (Normal)</td><td>3</td><td>13</td><td>2</td><td>400</td><td>0</td></tr>
+      <tr class="gap"><td colspan="6"></td></tr>
+      <tr class="r"><td>Kabir</td><td>14</td><td>10</td><td>2</td><td>1,610</td><td>47</td></tr>
+      <tr class="r"><td>Dev</td><td>9</td><td>10</td><td>4</td><td>1,120</td><td>61</td></tr>
+      <tr class="r"><td>Meera</td><td>6</td><td>10</td><td>3</td><td>790</td><td>40</td></tr>
+      <tr class="r"><td>Ishan</td><td>4</td><td>10</td><td>1</td><td>510</td><td>73</td></tr>
+    </tbody>
+  </table></div>
+  <div class="ebot">
+    <div class="xp">+1,240 XP &nbsp; LV 12 TO 13<div class="xpb"><i></i></div></div>
+    <div class="btn cut"><svg class="i"><use href="#i-share"/></svg>Share to group</div>
+    <div class="btn cut">Lobby</div>
+    <div class="btn pri cut">Rematch</div>
+  </div>
+</section>
+</body>
+</html>
