@@ -1,0 +1,669 @@
+/**
+ * The application around a match: start-up, sign-in, the menus, joining and leaving rooms, and the frame
+ * loop. One room at a time; the room's messages decide which screen is showing.
+ */
+import {
+  DEFAULT_MAP,
+  MAP_NAMES,
+  MATCH,
+  Msg,
+  getMap,
+  initPhysics,
+  type LobbyState,
+  type MatchEndMsg,
+  type MatchStartMsg,
+  type NoticeMsg,
+  type WeaponId,
+  type WelcomeMsg,
+} from '@dustline/shared';
+import * as THREE from 'three';
+import { audio } from './audio/Audio';
+import { Game } from './game/Game';
+import { ApiError, api, canSignIn, devUser, type ServerConfig } from './net/api';
+import { JoinFailure, RoomLink, type RoomHandlers } from './net/connection';
+import { isPortrait, isTouch, urlParams } from './platform/device';
+import { settings } from './platform/settings';
+import { tg } from './platform/telegram';
+import { Gfx, qualityForCost } from './render/Renderer';
+import { weaponMaterial, weaponModel } from './render/weapons';
+import { HudEditor } from './ui/HudEditor';
+import { h } from './ui/dom';
+import { icon } from './ui/icons';
+import { busy, click, confirmBox, copyText, dialog, toast, type Dialog } from './ui/overlay';
+import { LoadoutScreen } from './ui/screens/Loadout';
+import { LobbyScreen, fmtTime } from './ui/screens/Lobby';
+import { MatchEndScreen } from './ui/screens/MatchEnd';
+import { MenuScreen } from './ui/screens/Menu';
+import { SettingsScreen } from './ui/screens/Settings';
+import { StatsScreen } from './ui/screens/Stats';
+import { stage } from './ui/stage';
+
+/** Remembers the room across a reload of the page, so a refresh mid-match drops the player back in. */
+const ROOM_KEY = 'dustline.room';
+const MENU_FOV = 58;
+
+interface Overlay {
+  el: HTMLElement;
+  dispose(): void;
+  /** Hide the screen underneath, so the 3D scene shows through. */
+  clear: boolean;
+}
+
+export class App {
+  private readonly gfx: Gfx;
+  private readonly menu: MenuScreen;
+  private lobbyScreen: LobbyScreen | null = null;
+  private endScreen: MatchEndScreen | null = null;
+  private base: HTMLElement | null = null;
+  private readonly overlays: Overlay[] = [];
+  private spinner: Dialog | null = null;
+
+  private config: ServerConfig | null = null;
+  private signedIn = false;
+  private link: RoomLink | null = null;
+  private welcome: WelcomeMsg | null = null;
+  private lobby: LobbyState | null = null;
+  private game: Game | null = null;
+  private lastStart: MatchStartMsg | null = null;
+  private joining = false;
+  /** A practice room starts by itself the first time its lobby arrives. */
+  private autoStart = false;
+
+  private last = 0;
+  private time = 0;
+  private benchmarking = false;
+  private showcase: THREE.Mesh | null = null;
+  private showcaseId = -1;
+  private showcaseMaterial: THREE.MeshStandardMaterial | null = null;
+  private readonly rotate: HTMLElement;
+  private readonly v = new THREE.Vector3();
+  private readonly q = new THREE.Quaternion();
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.gfx = new Gfx(canvas, settings.quality);
+    this.gfx.drawViewLayer = false;
+    this.gfx.setFov(MENU_FOV);
+    this.menu = new MenuScreen({
+      friends: () => this.friendsDialog(),
+      practice: () => void this.practice(),
+      loadout: () => this.openLoadout(),
+      settings: () => this.openSettings(),
+      stats: () => this.openOverlay(new StatsScreen(() => this.closeOverlay()), false),
+    });
+    this.rotate = h(
+      'div.rotate',
+      { style: 'display:none' },
+      icon('rotate', ''),
+      'ROTATE YOUR PHONE',
+      h('small', 'Dustline plays in landscape. If the screen does not turn, switch on auto-rotate.'),
+    );
+    document.body.appendChild(this.rotate);
+  }
+
+  // --- start-up ------------------------------------------------------------------------------------------
+
+  /** Brings the menu up; `shown` runs once the first screen is ready to be seen. */
+  async boot(shown: () => void): Promise<void> {
+    const gfx = this.gfx;
+    const onResize = (): void => {
+      gfx.resize(window.innerWidth, window.innerHeight);
+      this.checkOrientation();
+    };
+    window.addEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
+    stage.onResize(onResize);
+    onResize();
+
+    this.applySettings();
+    settings.onChange(() => this.applySettings());
+    void settings.loadCloud();
+    audio.init();
+    void audio.prepare();
+    audio.setMusic(true);
+
+    await initPhysics();
+    this.loadMenuMap(DEFAULT_MAP);
+    this.showBase(this.menu.el);
+    this.menu.setStatus(false, 'Connecting…');
+    if (tg.displayName) this.menu.setProfile(tg.displayName, 1, 0);
+    requestAnimationFrame(this.frame);
+    shown();
+
+    // a tap is the earliest moment a browser allows fullscreen
+    if (isTouch) {
+      const first = (): void => {
+        window.removeEventListener('pointerup', first, true);
+        this.goFullscreen();
+      };
+      window.addEventListener('pointerup', first, true);
+      tg.requestFullscreen();
+    }
+
+    // the speed test and the sign-in do not wait for each other
+    void this.signIn();
+    if (settings.current.measured === null) await this.measure();
+  }
+
+  /** First launch: time the real scene for two seconds and pick the preset that will hold 60 fps. */
+  private async measure(): Promise<void> {
+    this.benchmarking = true;
+    try {
+      this.placeMenuCamera(0);
+      const ms = await this.gfx.benchmark(2000);
+      settings.update({ measured: qualityForCost(ms) });
+    } finally {
+      this.benchmarking = false;
+    }
+  }
+
+  private applySettings(): void {
+    const s = settings.current;
+    audio.setVolumes(s.master, s.sfx, s.music);
+    tg.hapticsEnabled = s.haptics;
+    if (settings.quality !== this.gfx.quality) this.gfx.setQuality(settings.quality);
+  }
+
+  private goFullscreen(): void {
+    if (tg.active) {
+      tg.requestFullscreen();
+      return;
+    }
+    // a plain mobile browser: fullscreen is also what lets the page ask for landscape
+    const el = document.documentElement;
+    if (document.fullscreenElement || !el.requestFullscreen) return;
+    void el
+      .requestFullscreen({ navigationUI: 'hide' })
+      .then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
+      .catch(() => {});
+  }
+
+  private checkOrientation(): void {
+    const portrait = isTouch && isPortrait();
+    this.rotate.style.display = portrait ? '' : 'none';
+    // Telegram locks to the orientation the phone is in at that moment, so only once it is landscape
+    if (isTouch && !portrait) tg.lockOrientation();
+  }
+
+  private async signIn(): Promise<void> {
+    if (!canSignIn()) {
+      this.menu.setStatus(false, import.meta.env.DEV ? 'Add ?dev=1&user=1 to the address to sign in as a test player' : 'Open Dustline from Telegram to play');
+      return;
+    }
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const [config, me] = await Promise.all([api.config(), api.me()]);
+        this.config = config;
+        this.signedIn = true;
+        this.menu.setProfile(me.profile.name, me.profile.level, me.profile.progress);
+        this.menu.setStatus(true, me.rank ? `Signed in as ${me.profile.name}, rank #${me.rank}` : `Signed in as ${me.profile.name}`);
+        break;
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+          this.menu.setStatus(false, e.message);
+          return;
+        }
+        this.menu.setStatus(false, 'Cannot reach the game server. Trying again…');
+        await new Promise((r) => setTimeout(r, Math.min(8000, 1500 + attempt * 1500)));
+      }
+    }
+
+    // opened from a Join button or a shared link, or reloaded in the middle of something
+    const stored = sessionStorage.getItem(ROOM_KEY);
+    const code = tg.startParam || stored || '';
+    if (/^[A-Za-z0-9]{3,8}$/.test(code)) await this.join(code, code === stored && !tg.startParam);
+    else if (import.meta.env.DEV && urlParams.get('auto') === 'practice') await this.practice();
+  }
+
+  // --- screens -------------------------------------------------------------------------------------------
+
+  private showBase(el: HTMLElement | null): void {
+    if (this.base === el) return;
+    this.base?.remove();
+    this.base = el;
+    if (el) stage.el.prepend(el);
+    this.syncOverlays();
+    this.syncBack();
+  }
+
+  private openOverlay(screen: { el: HTMLElement; dispose(): void }, clear: boolean): void {
+    this.overlays.push({ el: screen.el, dispose: () => screen.dispose(), clear });
+    stage.el.appendChild(screen.el);
+    this.syncOverlays();
+    this.syncBack();
+  }
+
+  private closeOverlay(): void {
+    const o = this.overlays.pop();
+    if (!o) return;
+    o.dispose();
+    this.syncOverlays();
+    this.syncBack();
+    if (this.overlays.length === 0) this.setShowcase(-1);
+  }
+
+  private closeAllOverlays(): void {
+    while (this.overlays.length > 0) this.closeOverlay();
+  }
+
+  private syncOverlays(): void {
+    const clear = this.overlays.some((o) => o.clear);
+    if (this.base) this.base.style.display = clear ? 'none' : '';
+  }
+
+  /** Telegram's back button always does the obvious thing for whatever is on screen. */
+  private syncBack(): void {
+    if (this.overlays.length > 0) tg.setBack(() => this.closeOverlay());
+    else if (this.game) tg.setBack(() => this.game?.hud.confirmLeave());
+    else if (this.endScreen) tg.setBack(() => void this.leaveRoom());
+    else if (this.lobbyScreen && this.base === this.lobbyScreen.el) tg.setBack(() => void this.askLeaveLobby());
+    else tg.setBack(null);
+  }
+
+  private async askLeaveLobby(): Promise<void> {
+    const yes = await confirmBox({ title: 'Leave the room?', text: 'You can come back with the same link.', yes: 'Leave', danger: true });
+    if (yes) this.leaveRoom();
+  }
+
+  private openLoadout(): void {
+    const screen = new LoadoutScreen(
+      settings.current.primary,
+      (id) => this.pickPrimary(id),
+      () => this.closeOverlay(),
+    );
+    this.setShowcase(settings.current.primary);
+    this.openOverlay({ el: screen.el, dispose: () => screen.el.remove() }, true);
+  }
+
+  private pickPrimary(id: WeaponId): void {
+    settings.update({ primary: id });
+    this.link?.send(Msg.Loadout, { primary: id });
+    this.setShowcase(id);
+  }
+
+  private openSettings(): void {
+    const screen = new SettingsScreen(
+      () => this.closeOverlay(),
+      () => {
+        const editor = new HudEditor(() => this.closeOverlay());
+        this.openOverlay(editor, false);
+      },
+    );
+    this.openOverlay(screen, false);
+  }
+
+  private friendsDialog(): void {
+    const input = h('input.field', { maxlength: 8, placeholder: 'CODE', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false' }) as HTMLInputElement;
+    const go = (): void => {
+      const code = input.value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{3,8}$/.test(code)) {
+        toast('Type the room code your friend sent you.', 'warn');
+        return;
+      }
+      d.close();
+      void this.join(code, false);
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') go();
+      e.stopPropagation();
+    });
+    const d = dialog(
+      h(
+        'div.panel.cut.dlg',
+        h('h3', 'Play with friends'),
+        h(
+          'button.btn.pri.cut',
+          {
+            style: 'justify-content:center',
+            onclick: () => {
+              click();
+              d.close();
+              void this.createRoom();
+            },
+          },
+          icon('plus'),
+          'Create a room',
+        ),
+        h('div.or', 'OR JOIN ONE'),
+        h('div.row', input, h('button.btn.cut', { style: 'flex:none', onclick: go }, 'Join')),
+      ),
+    );
+  }
+
+  // --- rooms ---------------------------------------------------------------------------------------------
+
+  private setBusy(text: string | null): void {
+    this.spinner?.close();
+    this.spinner = text ? busy(text) : null;
+  }
+
+  private async createRoom(): Promise<void> {
+    if (!this.signedIn || this.joining) return;
+    this.setBusy('OPENING A ROOM');
+    try {
+      const { code } = await api.createRoom(false);
+      await this.join(code, false);
+    } catch (e) {
+      this.setBusy(null);
+      toast(e instanceof Error ? e.message : 'Could not open a room.', 'error');
+    }
+  }
+
+  private async practice(): Promise<void> {
+    if (!this.signedIn || this.joining) return;
+    this.setBusy('SETTING UP PRACTICE');
+    try {
+      const { code } = await api.createRoom(true);
+      this.autoStart = true;
+      await this.join(code, false);
+      if (this.link) this.setBusy('LOADING');
+    } catch (e) {
+      this.autoStart = false;
+      this.setBusy(null);
+      toast(e instanceof Error ? e.message : 'Could not start practice.', 'error');
+    }
+  }
+
+  /** Joins a room by code. `quiet` is for the automatic rejoin after a reload: failure is not news. */
+  private async join(code: string, quiet: boolean): Promise<void> {
+    if (this.joining || this.link) return;
+    this.joining = true;
+    if (!this.spinner) this.setBusy('JOINING');
+    try {
+      const link = await RoomLink.join(code, this.handlers());
+      this.link = link;
+      sessionStorage.setItem(ROOM_KEY, code.toUpperCase());
+      link.send(Msg.Loadout, { primary: settings.current.primary });
+    } catch (e) {
+      this.autoStart = false;
+      sessionStorage.removeItem(ROOM_KEY);
+      if (!quiet) toast(e instanceof JoinFailure ? e.message : 'Could not join the room.', 'error', 4000);
+    } finally {
+      this.joining = false;
+      if (!this.autoStart || !this.link) this.setBusy(null);
+    }
+  }
+
+  private handlers(): RoomHandlers {
+    return {
+      welcome: (m) => {
+        this.welcome = m;
+        this.menu.setProfile(m.name, m.level, m.progress);
+      },
+      lobby: (m) => this.onLobby(m),
+      matchStart: (m) => this.onMatchStart(m),
+      snapshot: (bytes) => this.game?.onSnapshot(bytes),
+      scores: (m) => this.game?.onScores(m),
+      matchEnd: (m) => this.onMatchEnd(m),
+      notice: (m) => this.onNotice(m),
+      ping: (ms) => this.game?.onPing(ms),
+      drop: () => {
+        if (this.game) this.game.setConnected(false);
+        else toast('Connection lost. Reconnecting…', 'warn', 6000);
+      },
+      reconnect: () => {
+        if (this.game) this.game.setConnected(true);
+        else toast('Reconnected');
+      },
+      leave: (reason) => {
+        this.link = null;
+        this.cleanupRoom();
+        if (reason) toast(reason, 'warn', 4500);
+      },
+    };
+  }
+
+  private onNotice(m: NoticeMsg): void {
+    if (this.game && m.kind !== 'error' && m.kind !== 'kicked') this.game.onNotice(m.text);
+    else toast(m.text, m.kind === 'info' ? 'info' : m.kind === 'error' || m.kind === 'kicked' ? 'error' : 'warn', 4000);
+    // a refused start must not leave the practice spinner up for ever
+    if (this.autoStart && m.kind !== 'info') {
+      this.autoStart = false;
+      this.setBusy(null);
+    }
+  }
+
+  private onLobby(m: LobbyState): void {
+    this.lobby = m;
+    const you = this.welcome?.you ?? -1;
+    this.menu.setMap(MAP_NAMES[m.settings.map] ?? m.settings.map, `Team Deathmatch, first to ${m.settings.scoreLimit}`);
+    if (m.phase === 'lobby') {
+      if (this.game) this.endGame();
+      this.endScreen?.dispose();
+      this.endScreen = null;
+      if (this.autoStart && m.practice && m.hostId === you) {
+        this.autoStart = false;
+        this.link?.send(Msg.Start);
+        return;
+      }
+      if (this.spinner && !this.joining) this.setBusy(null);
+      if (!this.lobbyScreen) {
+        this.lobbyScreen = new LobbyScreen({
+          send: (type, payload) => this.link?.send(type, payload),
+          leave: () => this.leaveRoom(),
+          invite: () => void this.invite(),
+          copyCode: () => void this.copyCode(),
+          loadout: () => this.openLoadout(),
+        });
+      }
+      this.lobbyScreen.update(m, you);
+      if (m.settings.map !== this.gfx.map?.id) this.loadMenuMap(m.settings.map);
+      this.showBase(this.lobbyScreen.el);
+      audio.setMusic(true);
+    } else if (m.phase === 'ended') {
+      this.endScreen?.setLobby(m);
+    } else {
+      this.game?.updateRoster(m.players);
+    }
+  }
+
+  private onMatchStart(m: MatchStartMsg): void {
+    this.lastStart = m;
+    this.setBusy(null);
+    this.autoStart = false;
+    this.closeAllOverlays();
+    this.lobbyScreen?.closeSettings();
+    this.endScreen?.dispose();
+    this.endScreen = null;
+    if (this.game) this.endGame();
+    this.setShowcase(-1);
+    this.showBase(null);
+    let game: Game;
+    try {
+      game = new Game(this.gfx, this.link!, m, {
+        leave: () => this.leaveRoom(),
+        openSettings: () => this.openSettings(),
+      });
+    } catch (e) {
+      console.error('[app] could not start the match', e);
+      toast('This match could not be loaded. Close the game and open it again.', 'error', 6000);
+      this.leaveRoom();
+      return;
+    }
+    this.game = game;
+    game.enter();
+    this.syncBack();
+    if (import.meta.env.DEV) (window as unknown as { __game?: Game }).__game = game;
+  }
+
+  private onMatchEnd(m: MatchEndMsg): void {
+    const you = this.welcome?.you ?? -1;
+    const mapId = this.lastStart?.map ?? DEFAULT_MAP;
+    const mine = m.rows.find((r) => r.id === you);
+    if (this.game) this.endGame();
+    this.closeAllOverlays();
+    this.endScreen?.dispose();
+    this.endScreen = new MatchEndScreen(m, you, this.lobby?.players ?? this.lastStart?.players ?? [], this.lobby, mapId, {
+      rematch: () => this.link?.send(Msg.Rematch),
+      toLobby: () => this.link?.send(Msg.ToLobby),
+      leave: () => this.leaveRoom(),
+      share: (text) => this.share(text),
+    });
+    this.showBase(this.endScreen.el);
+    const won = m.winner !== null && mine?.team === m.winner;
+    audio.play(won || m.winner === null ? 'victory' : 'defeat', { gain: 0.6 });
+    if (m.xp && m.xp.levelAfter > m.xp.levelBefore) setTimeout(() => audio.play('levelup', { gain: 0.5 }), 1200);
+    tg.haptic(won ? 'success' : 'warning');
+    if (m.xp) this.menu.setProfile(this.welcome?.name ?? 'Player', m.xp.levelAfter, m.xp.progress);
+  }
+
+  private endGame(): void {
+    this.game?.dispose();
+    this.game = null;
+    this.gfx.drawViewLayer = false;
+    this.gfx.setFov(MENU_FOV);
+    audio.setMusic(true);
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  /** Leaves on purpose and goes back to the main menu. */
+  private leaveRoom(): void {
+    this.link?.leave();
+    this.link = null;
+    this.cleanupRoom();
+  }
+
+  private cleanupRoom(): void {
+    sessionStorage.removeItem(ROOM_KEY);
+    this.autoStart = false;
+    this.setBusy(null);
+    this.closeAllOverlays();
+    if (this.game) this.endGame();
+    this.lobbyScreen?.dispose();
+    this.lobbyScreen = null;
+    this.endScreen?.dispose();
+    this.endScreen = null;
+    this.lobby = null;
+    this.welcome = null;
+    this.showBase(this.menu.el);
+    this.menu.setMap(MAP_NAMES[this.gfx.map?.id ?? DEFAULT_MAP] ?? 'Dust Yard', `Team Deathmatch, first to ${MATCH.scoreLimit}`);
+    // the profile may have gained XP
+    if (this.signedIn)
+      void api
+        .me()
+        .then((me) => this.menu.setProfile(me.profile.name, me.profile.level, me.profile.progress))
+        .catch(() => {});
+  }
+
+  private inviteLink(code: string): string {
+    const c = this.config;
+    if (c && c.bot && c.app) return `https://t.me/${c.bot}/${c.app}?startapp=${code}`;
+    const url = new URL(location.href);
+    url.search = '';
+    url.searchParams.set('room', code);
+    const dev = devUser();
+    // a test player sharing a link wants the other tab signed in as somebody else
+    if (dev !== null) {
+      url.searchParams.set('dev', '1');
+      url.searchParams.set('user', String(dev + 1));
+    }
+    return url.toString();
+  }
+
+  private async invite(): Promise<void> {
+    const code = this.lobby?.code;
+    if (!code) return;
+    const link = this.inviteLink(code);
+    if (tg.active && this.config?.bot) {
+      tg.share(link, `Join my Dustline room ${code}. 4v4, first to ${this.lobby?.settings.scoreLimit ?? MATCH.scoreLimit}.`);
+      return;
+    }
+    toast((await copyText(link)) ? 'Invite link copied' : `Room code: ${code}`);
+  }
+
+  private async copyCode(): Promise<void> {
+    const code = this.lobby?.code;
+    if (code && (await copyText(code))) toast('Room code copied');
+  }
+
+  private share(text: string): void {
+    const code = this.lobby?.code ?? '';
+    const link = this.inviteLink(code);
+    if (tg.active && this.config?.bot) tg.share(link, text);
+    else void copyText(`${text} ${link}`).then((ok) => toast(ok ? 'Copied. Paste it in your group.' : 'Could not copy the link.', ok ? 'info' : 'warn'));
+  }
+
+  // --- the menu's 3D background --------------------------------------------------------------------------
+
+  private loadMenuMap(id: string): void {
+    try {
+      const map = getMap(id);
+      if (this.gfx.map?.id !== map.id) this.gfx.loadMap(map);
+      const s = this.lobby?.settings;
+      this.menu.setMap(map.name, `Team Deathmatch, first to ${s?.scoreLimit ?? MATCH.scoreLimit}${s ? ` or ${fmtTime(s.timeLimitSec)}` : ''}`);
+    } catch (e) {
+      console.warn('[app] unknown map', id, e);
+    }
+  }
+
+  /** A slow walk-height drift around the middle of the map. */
+  private placeMenuCamera(t: number): void {
+    const map = this.gfx.map;
+    const cam = this.gfx.camera;
+    if (!map) return;
+    const b = map.bounds;
+    const cx = (b.minX + b.maxX) / 2;
+    const cz = (b.minZ + b.maxZ) / 2;
+    const r = Math.min(b.maxX - b.minX, b.maxZ - b.minZ) * 0.3;
+    const a = 0.6 + t * 0.022;
+    cam.position.set(cx + Math.sin(a) * r, 7.5 + Math.sin(t * 0.11) * 0.6, cz + Math.cos(a) * r);
+    cam.lookAt(cx - Math.sin(a) * r * 0.2, 1.4, cz - Math.cos(a) * r * 0.2);
+    cam.updateMatrixWorld();
+  }
+
+  /** The weapon turning in front of the camera on the loadout screen; -1 removes it. */
+  private setShowcase(id: number): void {
+    if (id === this.showcaseId) return;
+    this.showcaseId = id;
+    if (this.showcase) {
+      this.gfx.scene.remove(this.showcase);
+      this.showcase = null;
+    }
+    if (id < 0) return;
+    // its own, brighter paint: a gun on display should read against a dusk sky
+    if (!this.showcaseMaterial) {
+      this.showcaseMaterial = weaponMaterial().clone();
+      this.showcaseMaterial.metalness = 0.1;
+      this.showcaseMaterial.roughness = 0.6;
+      this.showcaseMaterial.color.setScalar(2.2);
+    }
+    const mesh = new THREE.Mesh(weaponModel(id).whole, this.showcaseMaterial);
+    mesh.frustumCulled = false;
+    this.showcase = mesh;
+    this.gfx.scene.add(mesh);
+  }
+
+  private placeShowcase(t: number): void {
+    const mesh = this.showcase;
+    if (!mesh) return;
+    const cam = this.gfx.camera;
+    // left of centre, where the loadout screen leaves the scene clear
+    const aspect = stage.width / stage.height;
+    this.v.set(-0.19 * aspect, 0.13, -1.05).applyMatrix4(cam.matrixWorld);
+    mesh.position.copy(this.v);
+    this.q.setFromAxisAngle(this.v.set(0, 1, 0), t * 0.7 + 1.2);
+    mesh.quaternion.copy(cam.quaternion).multiply(this.q);
+    mesh.scale.setScalar(1.15);
+  }
+
+  // --- frame loop ----------------------------------------------------------------------------------------
+
+  private readonly frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    if (this.benchmarking) return;
+    if (this.game) {
+      this.game.frame(now);
+      this.last = now;
+      return;
+    }
+    const dt = this.last === 0 ? 0 : Math.max(0, Math.min(0.1, (now - this.last) / 1000));
+    this.last = now;
+    this.time += dt;
+    this.endScreen?.tick(now);
+    // the lobby and the results cover the whole screen: nothing to draw behind them
+    const covered = this.base !== this.menu.el && this.base !== null && this.base.style.display !== 'none';
+    if (covered && this.overlays.length === 0) return;
+    this.placeMenuCamera(this.time);
+    this.placeShowcase(this.time);
+    this.gfx.render(dt);
+  };
+}
