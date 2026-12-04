@@ -164,6 +164,14 @@ export class LobbyScreen {
         'Switch team',
       ),
       host ? h('button.btn.cut', { onclick: () => (click(), hooks.send(Msg.Shuffle)) }, icon('shuffle'), h('span.wide', 'Shuffle')) : null,
+      host
+        ? h(
+            'button.btn.cut',
+            { onclick: () => (click(), hooks.send(Msg.Balance)), title: 'Even out the teams by level' },
+            icon('balance'),
+            h('span.wide', 'Balance'),
+          )
+        : null,
       host ? h('button.btn.cut', { onclick: () => (click(), hooks.send(Msg.AddBot)) }, icon('bot'), h('span.wide', 'Add bot')) : null,
       h('span.sp'),
       h('span.rdy', `${ready} of ${humans.length} ready`),

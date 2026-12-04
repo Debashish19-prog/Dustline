@@ -2,7 +2,8 @@
 import { PROTOCOL_VERSION } from '@dustline/shared';
 import express, { type Application, type NextFunction, type Request, type Response } from 'express';
 import { timingSafeEqual } from 'node:crypto';
-import { join } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { extname, join, posix } from 'node:path';
 import { authFailureText, authenticate, type Identity } from '../auth/identity';
 import type { Env } from '../env';
 import { GameService, ServiceError } from '../services/game';
@@ -28,6 +29,34 @@ function sameSecret(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/** Preferred first. */
+const ENCODINGS: readonly [token: string, ext: string][] = [
+  ['br', '.br'],
+  ['gzip', '.gz'],
+];
+const CONTENT_TYPES: Readonly<Record<string, string>> = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+/** URL paths of the compressed copies that `tools/compress-dist.ts` left in the built client. */
+function precompressedFiles(dist: string): Set<string> {
+  const out = new Set<string>();
+  try {
+    for (const entry of readdirSync(dist, { recursive: true, encoding: 'utf8' })) {
+      if (entry.endsWith('.br') || entry.endsWith('.gz')) out.add(`/${entry.split('\\').join('/')}`);
+    }
+  } catch {
+    // no readable build: nothing to add
+  }
+  return out;
 }
 
 type Handler = (req: Request, res: Response) => unknown;
@@ -153,10 +182,34 @@ export function mountApi(app: Application, env: Env, game: GameService, store: S
   // --- the game itself ----------------------------------------------------------------------------------
   if (env.clientDist) {
     const dist = env.clientDist;
+    const packed = precompressedFiles(dist);
+    if (packed.size > 0) {
+      // the build leaves a .br and a .gz beside each script and style sheet: send those when the browser takes them
+      app.use((req, _res, next) => {
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          const accept = String(req.headers['accept-encoding'] ?? '');
+          const path = posix.normalize(req.path);
+          for (const [token, ext] of ENCODINGS) {
+            if (accept.includes(token) && packed.has(path + ext)) {
+              const q = req.url.indexOf('?');
+              req.url = path + ext + (q < 0 ? '' : req.url.slice(q));
+              break;
+            }
+          }
+        }
+        next();
+      });
+    }
     app.use(
       express.static(dist, {
         index: false,
         setHeaders(res, path) {
+          const packedAs = path.endsWith('.br') ? 'br' : path.endsWith('.gz') ? 'gzip' : '';
+          if (packedAs) {
+            res.setHeader('Content-Encoding', packedAs);
+            res.setHeader('Content-Type', CONTENT_TYPES[extname(path.slice(0, path.lastIndexOf('.')))] ?? 'application/octet-stream');
+          }
+          res.setHeader('Vary', 'Accept-Encoding');
           // Vite puts a content hash in every file under assets/, so those can be cached for good
           if (path.includes(`${join('/', 'assets')}/`))
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

@@ -362,9 +362,10 @@ export class Gfx {
 
   /**
    * Measures what one frame of the current scene really costs, in ms, ignoring the display's refresh
-   * rate: each sample draws the scene several times and then waits for the GPU to finish.
+   * rate: each sample draws the scene several times and then waits for the GPU to finish. `stop` is
+   * asked before every sample; when it says yes the measurement is abandoned and the result is null.
    */
-  async benchmark(durationMs: number): Promise<number> {
+  async benchmark(durationMs: number, stop?: () => boolean): Promise<number | null> {
     const gl = this.renderer.getContext();
     const px = new Uint8Array(4);
     const samples: number[] = [];
@@ -373,6 +374,7 @@ export class Gfx {
     let frame = 0;
     while (performance.now() - start < durationMs) {
       await new Promise<void>((res) => requestAnimationFrame(() => res()));
+      if (stop?.()) return null;
       const t0 = performance.now();
       for (let i = 0; i < repeats; i++) this.render(0);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);

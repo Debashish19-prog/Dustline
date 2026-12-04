@@ -67,6 +67,25 @@ test('a practice match starts, and the player can move and shoot', async ({ page
   await expect(page.locator('.score')).toBeVisible();
 });
 
+test('a practice match plays through to the results screen', async ({ page }) => {
+  // the shortest match there is: first to 20 against hard bots, who do most of the scoring
+  test.setTimeout(480_000);
+  await open(page, 13);
+  await page.locator('.menu').getByText('Practice vs bots').click();
+  await page.getByText('Hard', { exact: true }).click();
+  await page.getByText('20', { exact: true }).click();
+  await page.getByText('Start', { exact: true }).click();
+  await waitAlive(page);
+
+  await expect(page.locator('.end')).toBeVisible({ timeout: 420_000 });
+  await expect(page.locator('.vic h2')).toHaveText(/VICTORY|DEFEAT|DRAW/);
+  // all eight players are on the scoreboard, and one side reached the limit
+  await expect(page.locator('.end .sb tbody tr:not(.gap)')).toHaveCount(8);
+  const line = (await page.locator('.vic p').textContent()) ?? '';
+  expect(line).toMatch(/\b20\b/);
+  await expect(page.locator('.ebot').getByText('Rematch', { exact: true })).toBeVisible();
+});
+
 test('two players meet in a lobby and enter the same match', async ({ browser }) => {
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();

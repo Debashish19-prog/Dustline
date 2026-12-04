@@ -12,7 +12,7 @@
     "dev": "concurrently -k -n server,client -c cyan,yellow \"pnpm --filter @dustline/server dev\" \"pnpm --filter @dustline/client dev\"",
     "dev:server": "pnpm --filter @dustline/server dev",
     "dev:client": "pnpm --filter @dustline/client dev",
-    "build": "pnpm --filter @dustline/client build && pnpm --filter @dustline/server build",
+    "build": "pnpm --filter @dustline/client build && tsx tools/compress-dist.ts && pnpm --filter @dustline/server build",
     "start": "node apps/server/dist/index.js",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
@@ -23,6 +23,8 @@
     "harness": "tsx tools/netcode-harness.ts",
     "loadtest": "tsx tools/loadtest.ts",
     "build-assets": "tsx tools/build-assets.ts",
+    "perf": "tsx tools/perf.ts",
+    "maps": "tsx tools/map-tool.ts",
     "e2e": "playwright test",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },

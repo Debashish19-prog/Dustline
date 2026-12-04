@@ -26,6 +26,7 @@ import { ApiError, api, canSignIn, devUser, type ServerConfig } from './net/api'
 import { CloseCode, JoinFailure, RoomLink, type RoomHandlers } from './net/connection';
 import { isPortrait, isTouch, urlParams } from './platform/device';
 import { settings } from './platform/settings';
+import { mark } from './platform/boot';
 import { tg } from './platform/telegram';
 import { Gfx, qualityForCost } from './render/Renderer';
 import { weaponMaterial, weaponModel } from './render/weapons';
@@ -88,6 +89,10 @@ export class App {
   private lobby: LobbyState | null = null;
   private game: Game | null = null;
   private lastStart: MatchStartMsg | null = null;
+  /** A match that began before the physics library had arrived. */
+  private pendingStart: MatchStartMsg | null = null;
+  private physics: Promise<void> | null = null;
+  private physicsReady = false;
   private joining = false;
   /** A practice room starts by itself the first time its lobby arrives. */
   private autoStart = false;
@@ -97,6 +102,9 @@ export class App {
   private last = 0;
   private time = 0;
   private benchmarking = false;
+  /** The backdrop that loadMapSoon() is about to build. */
+  private wantMap = DEFAULT_MAP;
+  private mapPending = false;
   private showcase: THREE.Mesh | null = null;
   private showcaseId = -1;
   private showcaseMaterial: THREE.MeshStandardMaterial | null = null;
@@ -146,8 +154,15 @@ export class App {
     void audio.prepare();
     audio.setMusic(true);
 
-    await initPhysics();
-    this.loadMenuMap(DEFAULT_MAP);
+    // the physics library is a megabyte: it arrives behind the menu, and only a match waits for it
+    this.loadPhysics().catch((e: unknown) => console.warn('[app] the physics library has not loaded yet', e));
+    // someone arriving by a Join button wants the lobby, not the menu: the backdrop is built once the
+    // lobby is on screen, while the join is already on its way
+    const headed = canSignIn() && this.launchRoom() !== null;
+    if (!headed) {
+      this.loadMenuMap(DEFAULT_MAP);
+      mark('map');
+    }
     this.showBase(this.menu.el);
     this.menu.setStatus(false, 'Connecting…');
     if (tg.displayName) this.menu.setProfile(tg.displayName, 1, 0);
@@ -166,19 +181,55 @@ export class App {
 
     // the speed test and the sign-in do not wait for each other
     void this.signIn();
-    if (settings.current.measured === null) await this.measure();
+    await this.measure();
   }
 
-  /** First launch: time the real scene for two seconds and pick the preset that will hold 60 fps. */
+  /**
+   * First launch: time the menu's scene for two seconds and pick the preset that will hold 60 fps. It
+   * only runs at the menu; a match that starts meanwhile stops it, and it is tried again later.
+   */
   private async measure(): Promise<void> {
+    if (settings.current.measured !== null || this.benchmarking) return;
+    const busy = (): boolean => this.game !== null || this.pendingStart !== null || this.link !== null || this.joining;
+    if (busy() || !this.gfx.map) return;
     this.benchmarking = true;
     try {
       this.placeMenuCamera(0);
-      const ms = await this.gfx.benchmark(2000);
-      settings.update({ measured: qualityForCost(ms) });
+      const ms = await this.gfx.benchmark(2000, busy);
+      if (ms !== null) settings.update({ measured: qualityForCost(ms) });
     } finally {
       this.benchmarking = false;
     }
+  }
+
+  /** The room this launch is headed for: a Join button, a shared link, or a reload in the middle of something. */
+  private launchRoom(): { code: string; stored: boolean } | null {
+    const stored = sessionStorage.getItem(ROOM_KEY);
+    const code = tg.startParam || stored || '';
+    return /^[A-Za-z0-9]{3,8}$/.test(code) ? { code, stored: code === stored && !tg.startParam } : null;
+  }
+
+  /**
+   * Builds the 3D backdrop a moment from now, so that the screen which has just been put up is painted
+   * first. Building it takes the main thread for a while, longest on slow phones.
+   */
+  private loadMapSoon(id: string): void {
+    this.wantMap = id;
+    if (this.mapPending) return;
+    this.mapPending = true;
+    const build = (): void => {
+      if (!this.mapPending) return;
+      this.mapPending = false;
+      // a match loads its own map
+      if (this.game || this.pendingStart) return;
+      this.loadMenuMap(this.wantMap);
+      mark('map');
+      void this.measure();
+    };
+    // by the second animation frame, what is on screen now has been painted
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(build, 30)));
+    // a hidden tab gets no animation frames
+    window.setTimeout(build, 1500);
   }
 
   private applySettings(): void {
@@ -219,6 +270,7 @@ export class App {
         const [config, me] = await Promise.all([api.config(), api.me()]);
         this.config = config;
         this.signedIn = true;
+        mark('signed-in');
         this.menu.setProfile(me.profile.name, me.profile.level, me.profile.progress);
         this.menu.setStatus(true, me.rank ? `Signed in as ${me.profile.name}, rank #${me.rank}` : `Signed in as ${me.profile.name}`);
         break;
@@ -232,11 +284,11 @@ export class App {
       }
     }
 
-    // opened from a Join button or a shared link, or reloaded in the middle of something
-    const stored = sessionStorage.getItem(ROOM_KEY);
-    const code = tg.startParam || stored || '';
-    if (/^[A-Za-z0-9]{3,8}$/.test(code)) await this.join(code, code === stored && !tg.startParam);
+    const room = this.launchRoom();
+    if (room) await this.join(room.code, room.stored);
     else if (import.meta.env.DEV && urlParams.get('auto') === 'practice') await this.practice();
+    // the join may have failed and left the menu without its backdrop
+    if (!this.gfx.map && !this.game) this.loadMapSoon(this.lobby?.settings.map ?? DEFAULT_MAP);
   }
 
   // --- screens -------------------------------------------------------------------------------------------
@@ -551,6 +603,7 @@ export class App {
     const you = this.welcome?.you ?? -1;
     this.menu.setMap(MAP_NAMES[m.settings.map] ?? m.settings.map, `Team Deathmatch, first to ${m.settings.scoreLimit}`);
     if (m.phase === 'lobby') {
+      this.pendingStart = null;
       if (this.game) this.endGame();
       this.endScreen?.dispose();
       this.endScreen = null;
@@ -571,8 +624,11 @@ export class App {
         });
       }
       this.lobbyScreen.update(m, you);
-      if (m.settings.map !== this.gfx.map?.id) this.loadMenuMap(m.settings.map);
+      mark('lobby');
+      requestAnimationFrame(() => requestAnimationFrame(() => mark('lobby-painted')));
       this.showBase(this.lobbyScreen.el);
+      // the lobby covers the scene, so the map for it is built after the lobby has been painted
+      if (m.settings.map !== this.gfx.map?.id) this.loadMapSoon(m.settings.map);
       audio.setMusic(true);
     } else if (m.phase === 'ended') {
       this.endScreen?.setLobby(m);
@@ -581,8 +637,44 @@ export class App {
     }
   }
 
+  /** Starts fetching the physics library, or returns the fetch already under way. A failed one can be retried. */
+  private loadPhysics(): Promise<void> {
+    this.physics ??= initPhysics().then(
+      () => {
+        this.physicsReady = true;
+        mark('physics');
+      },
+      (e: unknown) => {
+        this.physics = null;
+        throw e;
+      },
+    );
+    return this.physics;
+  }
+
   private onMatchStart(m: MatchStartMsg): void {
     this.lastStart = m;
+    if (!this.physicsReady) {
+      // a join link straight into a running match can get here before the physics library has arrived
+      this.pendingStart = m;
+      this.setBusy('LOADING');
+      this.loadPhysics().then(
+        () => {
+          if (this.pendingStart !== m) return;
+          this.pendingStart = null;
+          this.onMatchStart(m);
+        },
+        (e: unknown) => {
+          if (this.pendingStart !== m) return;
+          this.pendingStart = null;
+          console.error('[app] could not load the physics library', e);
+          toast('This match could not be loaded. Check your connection and try again.', 'error', 6000);
+          this.leaveRoom();
+        },
+      );
+      return;
+    }
+    this.pendingStart = null;
     this.setBusy(null);
     this.autoStart = false;
     this.closeAllOverlays();
@@ -611,6 +703,7 @@ export class App {
   }
 
   private onMatchEnd(m: MatchEndMsg): void {
+    this.pendingStart = null;
     const you = this.welcome?.you ?? -1;
     const mapId = this.lastStart?.map ?? DEFAULT_MAP;
     const mine = m.rows.find((r) => r.id === you);
@@ -650,6 +743,7 @@ export class App {
   private cleanupRoom(): void {
     sessionStorage.removeItem(ROOM_KEY);
     this.autoStart = false;
+    this.pendingStart = null;
     this.setBusy(null);
     this.closeAllOverlays();
     if (this.game) this.endGame();
@@ -660,6 +754,8 @@ export class App {
     this.lobby = null;
     this.welcome = null;
     this.showBase(this.menu.el);
+    if (!this.gfx.map) this.loadMapSoon(DEFAULT_MAP);
+    else void this.measure();
     this.menu.setMap(MAP_NAMES[this.gfx.map?.id ?? DEFAULT_MAP] ?? 'Dust Yard', `Team Deathmatch, first to ${MATCH.scoreLimit}`);
     // the profile may have gained XP
     if (this.signedIn)

@@ -1,0 +1,41 @@
+# Caddy in front of Dustline.
+#
+# SITE_ADDRESS is the public address of the game, for example https://dustline.example.com. Caddy gets
+# and renews the certificate for it by itself; ports 80 and 443 must be reachable from the internet and
+# the name must point at this machine.
+#
+# The client's files are served from /srv, where the image build put them. Each script and style sheet
+# has a Brotli and a gzip copy beside it, made at build time, and Caddy sends those as they are.
+# Everything that is not a file goes to the game server: the HTTP API and the game's WebSockets, whose
+# paths start with a room's process id and so cannot be listed here.
+
+{$SITE_ADDRESS} {
+	root * /srv
+
+	# a request for something that exists in /srv
+	@static file
+	@hashed {
+		file
+		path /assets/*
+	}
+	@page {
+		file
+		not path /assets/*
+	}
+	# Vite puts a content hash in every file name under assets/, so those never change
+	header @hashed Cache-Control "public, max-age=31536000, immutable"
+	header @page Cache-Control "no-cache"
+	header @static X-Content-Type-Options nosniff
+
+	handle @static {
+		file_server {
+			precompressed br gzip
+		}
+	}
+
+	handle {
+		# API answers are small JSON; sockets pass through untouched
+		encode zstd gzip
+		reverse_proxy {$GAME_UPSTREAM:game:2567}
+	}
+}

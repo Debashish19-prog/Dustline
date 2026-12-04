@@ -123,3 +123,110 @@ mentioned here lives in `packages/shared/src/config/`, so changing one is a one-
   direction-override characters removed.
 - **The results card** uses the game's fonts for Latin, Devanagari, Cyrillic and Greek. Names in other
   scripts fall back to whatever the host system provides.
+
+## Art and audio
+
+- **Everything is generated in code, and nothing is downloaded.** The brief allows placeholders until
+  real assets are available, and assets from a store need the owner's account. Rather than grey boxes,
+  the maps, soldiers, weapons, textures, effects, sounds and music are built by the client when it
+  starts. They are the project's own work (see `CREDITS.md`), the first download is about 2 MB, and
+  there is no loading screen between the menu and a match.
+- **Sound is synthesised with the Web Audio API** instead of shipped as MP3 or AAC files. The brief asks
+  for those formats so that iOS can play them; synthesised buffers play on every browser that has Web
+  Audio, iOS included, and audio is still unlocked on the first tap. When recorded sound replaces the
+  synthesiser, MP3 or AAC files go through `pnpm build-assets`.
+- **WebP and meshopt, not KTX2 and Basis**, in the asset build. KTX2 needs an encoder program outside
+  `pnpm install`; WebP and meshopt come with packages already in the lockfile and keep CI simple. With
+  no texture above 1024 px the memory difference does not threaten the 400 MB budget. KTX2 can be added
+  to the same tool when there is art to justify it.
+- **Weapon names are invented** (Ranger, Wasp, Longbow, Breacher, Anvil, P9) and so are their shapes.
+
+## Rendering and performance
+
+- **Map geometry is merged, not instanced.** Everything in a map that shares a material becomes one
+  mesh, with contact shading baked into the geometry. A match with eight soldiers in view peaks at
+  about 50 draw calls on Low and Medium and 85 on High, against a budget of 150 (`docs/PERF.md`).
+- **Three presets.** Low: 256 px textures, no normal maps, no sky lighting, simple (Lambert) shading,
+  device pixel ratio 1. Medium: 512 px, normal maps, sky lighting, ratio up to 1.5. High: 1024 px,
+  ratio up to 2, and live shadows that include the soldiers. Low and Medium draw the map's shadows once
+  and keep them; soldiers get a soft blob underneath.
+- **The first launch measures the phone** for two seconds behind the menu and picks the preset: under
+  6.5 ms a frame is High, under 14 ms is Medium, anything slower is Low. The player can change it.
+- **Dynamic resolution** drops the pixel count (never below 60%) when half a second averages worse than
+  60 fps, and wins it back slowly, waiting longer after each failed attempt so the picture does not pump.
+- **Antialiasing is on for desktop only.** On a phone the pixels are small and the fill cost is not.
+- **The performance fly-through is part of the production build** (`/?perf=1`). It needs no server and
+  no sign-in, so the same script that fills `docs/PERF.md` can be run on any phone, inside Telegram.
+
+## Client
+
+- **The interface is plain DOM**, with no framework: a handful of screens and one HUD do not need one,
+  and it keeps the download small. Everything is laid out for a 390-unit-high landscape stage and scaled
+  to the screen, so the HUD looks the same on every phone; safe-area insets move it clear of notches.
+- **There is no offline mode.** Practice opens a private room on the server, like any other match. One
+  code path is exercised by every match, and bots, scoring and the end screen cannot drift apart.
+- **Practice asks three things** before it starts: map, bot skill and kills to win. The choice is
+  remembered on the device.
+- **Grenades in flight are drawn from what the server sends**, not predicted. A thrown grenade appears
+  a moment late for the thrower at high ping; in return it is never somewhere the server says it is not.
+- **Pause does not stop the match**: it is a multiplayer game. The pause menu holds Resume, Settings and
+  Leave, and the weapon choice for the next spawn, because on desktop the mouse is captured and the
+  death screen's button cannot be clicked.
+- **A new weapon choice takes effect at the next spawn**, never mid-life.
+- **Aim help is touch-only and never acts through walls.** Near an enemy in plain sight the view turns
+  up to half as fast, and it drifts toward them only while the player is already steering. Off, Light
+  and Full are the choices. **Auto-fire** (touch-only, off unless chosen) shoots after the crosshair has
+  rested on an enemy for 0.1 s (0.28 s and fully scoped for the sniper rifle) and holds fire beyond a
+  weapon's useful range.
+- **The HUD editor** moves and resizes each control (60% to 160%). The layout is saved with the other
+  settings in Telegram's CloudStorage, so it follows the player to another phone.
+- **The "loss" figure in the network readout counts late snapshots.** A WebSocket never loses data, it
+  delays it, so late arrival is what the player actually feels.
+- **A dropped connection rejoins by itself.** The client retries every 1.5 s for as long as the server
+  holds the seat, showing a banner over the match meanwhile. Being kicked, replaced by another device,
+  or leaving on purpose does not retry.
+- **Desktop is a first-class way to play** (mouse capture, rebindable keys), because Telegram Desktop
+  opens Mini Apps too and it makes testing with several players on one computer possible.
+
+## Bots
+
+- **The navigation mesh is built on the server from the map's collision** when the first room on that
+  map starts, and shared by every room after it. Nothing is baked into the repository, so a map edit
+  cannot leave a stale mesh behind.
+- **Bots send the same inputs a player does** and are simulated by the same code. They have no knowledge
+  a player lacks: they see within a field of view and a distance, need a clear line, react after a
+  delay, and aim with an error that is re-rolled several times a second.
+- **Difficulty** changes reaction time (0.55, 0.32, 0.18 s), aim error, how fast aim closes on a target,
+  burst length, how far they notice enemies and how often they strafe and throw grenades. The numbers
+  are in `packages/shared/src/config/bots.ts`.
+- **Bot names are invented call-signs**, and bots are marked with an icon in the lobby and on the
+  scoreboard.
+
+## Maps
+
+- **Both maps are mirrored** across the centre line, so neither side has the better half. A piece marked
+  `once` is the exception, for things that sit on the line.
+- **Dust Yard** is a sun-baked market town in the late afternoon: a long street to the west, the
+  market square in the middle and tight alleys to the east, with a rooftop route.
+- **Rust Harbor** is a container port at dusk: a quay with cranes on the west, a centre of stacked
+  containers with a tunnel through the middle and catwalks over it, and a warehouse on the east. It
+  plays longer-ranged on the quay and close inside the warehouse.
+- **A row of buildings shields each spawn**, and the map tests check that there is no long sightline
+  from one team's spawn area into the other's.
+
+## Build and deployment
+
+- **The server ships as a bundle** made by tsup. The shared package and Rapier are bundled in; packages
+  with native code (SQLite, the canvas library) and the web framework stay as normal dependencies.
+- **Compression happens at build time.** `pnpm build` leaves a Brotli and a gzip copy beside each script
+  and style sheet. Caddy sends those as they are, and so does the game server when it serves the client
+  by itself, so both ways of deploying get the same small download and no request is compressed twice.
+- **One Docker image runs both the game server and the bot**, with a different command. Caddy is a
+  second image that contains the built client. Caddy serves any request that matches a file and passes
+  everything else to the game server, because the game's WebSocket paths start with a generated id and
+  cannot be listed.
+- **The Docker files have not been run.** The development machine has no Docker. The same steps were
+  run by hand (production-only install, built server, built client, in the image's folder layout) and
+  work; the Caddy configuration was reviewed but not executed.
+- **The browser test uses software rendering**, so it runs on CI machines without a GPU. It checks that
+  the game works, not how fast it is; `pnpm perf --gpu` and `/?perf=1` on a phone are for that.

@@ -5,19 +5,39 @@
  * the player being stepped is. That keeps the simulation stateless, which is what lets the client replay
  * inputs after a server correction and land on exactly the same result.
  */
-import RAPIER from '@dimforge/rapier3d-compat';
+import type { Capsule, Collider, KinematicCharacterController, Ray, World } from '@dimforge/rapier3d-compat';
 import { BODY, MOVE } from '../config/game';
 import { Surface, type BuiltMap } from '../maps/types';
+
+type Rapier = (typeof import('@dimforge/rapier3d-compat'))['default'];
 
 const GROUP_WORLD = (0x0001 << 16) | 0xffff;
 /** Probe capsules and queries only ever see the static world. */
 const GROUP_QUERY = (0x0002 << 16) | 0x0001;
 
+/** The physics library, once initPhysics() has loaded it. */
+let RAPIER: Rapier;
 let ready: Promise<void> | null = null;
 
-/** Loads the Rapier WebAssembly module. Safe to call more than once. */
+/**
+ * Loads the Rapier WebAssembly module. Safe to call more than once. The library is imported here and not
+ * at the top of the file, so that a browser can show its first screen before a megabyte of physics has
+ * arrived; nothing may build a PhysicsWorld until this has resolved.
+ */
 export function initPhysics(): Promise<void> {
-  if (!ready) ready = RAPIER.init();
+  if (!ready) {
+    ready = import('@dimforge/rapier3d-compat').then(
+      async (m) => {
+        await m.default.init();
+        RAPIER = m.default;
+      },
+      (e: unknown) => {
+        // a failed download can be tried again
+        ready = null;
+        throw e;
+      },
+    );
+  }
   return ready;
 }
 
@@ -46,13 +66,13 @@ export class PhysicsWorld {
   /** Movement actually achieved by the last movePlayer call. */
   readonly move: MoveResult = { x: 0, y: 0, z: 0, grounded: false };
 
-  private readonly world: RAPIER.World;
-  private readonly kcc: RAPIER.KinematicCharacterController;
-  private readonly probeStand: RAPIER.Collider;
-  private readonly probeCrouch: RAPIER.Collider;
-  private readonly standShape: RAPIER.Capsule;
+  private readonly world: World;
+  private readonly kcc: KinematicCharacterController;
+  private readonly probeStand: Collider;
+  private readonly probeCrouch: Collider;
+  private readonly standShape: Capsule;
   private readonly surfaces = new Map<number, Surface>();
-  private readonly ray: RAPIER.Ray;
+  private readonly ray: Ray;
   private readonly tmp = { x: 0, y: 0, z: 0 };
   private readonly desired = { x: 0, y: 0, z: 0 };
 

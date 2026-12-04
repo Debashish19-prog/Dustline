@@ -1,0 +1,75 @@
+# Dustline in production: the game server, the Telegram bot and Caddy.
+#
+#   cp .env.example .env      then fill in BOT_TOKEN, PUBLIC_URL, MINI_APP_SHORT_NAME, INTERNAL_API_SECRET
+#   docker compose up -d --build
+#
+# PUBLIC_URL must be the https address people open (https://dustline.example.com) and its name must
+# point at this machine, with ports 80 and 443 open. Caddy fetches the certificate by itself.
+
+services:
+  game:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: game
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "2567"
+      DATABASE_PATH: /data/dustline.sqlite
+      BOT_TOKEN: ${BOT_TOKEN:?Set BOT_TOKEN in .env (from @BotFather)}
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in .env (the https address of the game)}
+      MINI_APP_SHORT_NAME: ${MINI_APP_SHORT_NAME:-play}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?Set INTERNAL_API_SECRET in .env (any long random text)}
+      # the bot runs as its own container below
+      BOT_IN_PROCESS: "false"
+    volumes:
+      - data:/data
+    expose:
+      - "2567"
+
+  bot:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: game
+    restart: unless-stopped
+    command: ["node", "apps/server/dist/bot.js"]
+    healthcheck:
+      disable: true
+    environment:
+      NODE_ENV: production
+      BOT_TOKEN: ${BOT_TOKEN:?Set BOT_TOKEN in .env (from @BotFather)}
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in .env (the https address of the game)}
+      MINI_APP_SHORT_NAME: ${MINI_APP_SHORT_NAME:-play}
+      INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?Set INTERNAL_API_SECRET in .env (any long random text)}
+      GAME_SERVER_URL: http://game:2567
+    depends_on:
+      game:
+        condition: service_healthy
+
+  caddy:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: web
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${PUBLIC_URL:?Set PUBLIC_URL in .env (the https address of the game)}
+      GAME_UPSTREAM: game:2567
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - game
+
+volumes:
+  # the SQLite database: players, match history, leaderboard
+  data:
+  # Caddy's certificates
+  caddy_data:
+  caddy_config:
