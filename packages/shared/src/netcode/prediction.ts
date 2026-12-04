@@ -138,6 +138,7 @@ export class Predictor {
     this.errX *= keep;
     this.errY *= keep;
     this.errZ *= keep;
-    if (this.errX * this.errX + this.errY * this.errY + this.errZ * this.errZ < 1e-8) this.errX = this.errY = this.errZ = 0;
+    if (this.errX * this.errX + this.errY * this.errY + this.errZ * this.errZ < 1e-8)
+      this.errX = this.errY = this.errZ = 0;
   }
 }

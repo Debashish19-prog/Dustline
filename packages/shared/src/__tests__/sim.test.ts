@@ -9,7 +9,15 @@ import { Predictor } from '../netcode/prediction';
 import { GrenadeState, launchGrenade, previewGrenade, stepGrenade } from '../sim/grenade';
 import { Btn, makeInput, type InputCmd } from '../sim/input';
 import {
-  FUSE_TICKS, MELEE_TICKS, PlayerState, StepResult, adsTicksFor, currentSpread, eyeHeight, shotDirection, stepPlayer,
+  FUSE_TICKS,
+  MELEE_TICKS,
+  PlayerState,
+  StepResult,
+  adsTicksFor,
+  currentSpread,
+  eyeHeight,
+  shotDirection,
+  stepPlayer,
 } from '../sim/player';
 import { PositionHistory } from '../sim/history';
 import { PhysicsWorld, createPhysicsWorld, initPhysics } from '../sim/world';
@@ -23,7 +31,13 @@ beforeAll(async () => {
 });
 
 /** Yaw 0 looks toward -Z. */
-const cmd = (seq: number, o: Partial<InputCmd> = {}): InputCmd => ({ ...makeInput(), seq, yaw: 0, pitch: quantizePitch(0), ...o });
+const cmd = (seq: number, o: Partial<InputCmd> = {}): InputCmd => ({
+  ...makeInput(),
+  seq,
+  yaw: 0,
+  pitch: quantizePitch(0),
+  ...o,
+});
 
 function fresh(x = -28, z = 15, primary = WeaponId.Ranger): PlayerState {
   const s = new PlayerState();
@@ -31,7 +45,12 @@ function fresh(x = -28, z = 15, primary = WeaponId.Ranger): PlayerState {
   return s;
 }
 
-function run(s: PlayerState, ticks: number, o: Partial<InputCmd> | ((i: number) => Partial<InputCmd>), onStep?: (r: StepResult, i: number) => void): StepResult {
+function run(
+  s: PlayerState,
+  ticks: number,
+  o: Partial<InputCmd> | ((i: number) => Partial<InputCmd>),
+  onStep?: (r: StepResult, i: number) => void,
+): StepResult {
   const r = new StepResult();
   for (let i = 0; i < ticks; i++) {
     stepPlayer(s, cmd(i + 1, typeof o === 'function' ? o(i) : o), world, r);
@@ -83,10 +102,15 @@ describe('movement', () => {
     const s = fresh();
     let peak = 0;
     let landed = false;
-    run(s, 80, (i) => ({ buttons: i === 3 ? Btn.Jump : 0 }), (r) => {
-      peak = Math.max(peak, s.y);
-      if (r.landed) landed = true;
-    });
+    run(
+      s,
+      80,
+      (i) => ({ buttons: i === 3 ? Btn.Jump : 0 }),
+      (r) => {
+        peak = Math.max(peak, s.y);
+        if (r.landed) landed = true;
+      },
+    );
     expect(peak - 0.02).toBeGreaterThan(1.05);
     expect(peak - 0.02).toBeLessThan(1.16);
     expect(landed).toBe(true);
@@ -97,7 +121,9 @@ describe('movement', () => {
   it('does not jump again while the button is held', () => {
     const s = fresh();
     let jumps = 0;
-    run(s, 150, { buttons: Btn.Jump }, (r) => { if (r.jumped) jumps++; });
+    run(s, 150, { buttons: Btn.Jump }, (r) => {
+      if (r.jumped) jumps++;
+    });
     expect(jumps).toBe(1);
   });
 
@@ -125,7 +151,9 @@ describe('movement', () => {
     const s = new PlayerState();
     s.spawn(26.5, 3.22, 3.6, WeaponId.Ranger);
     let ticksToTop = 0;
-    run(s, 150, { moveZ: 127, yaw: quantizeYaw(Math.PI / 2) }, (_r, i) => { if (!ticksToTop && s.y > 6.1) ticksToTop = i; }); // toward -X
+    run(s, 150, { moveZ: 127, yaw: quantizeYaw(Math.PI / 2) }, (_r, i) => {
+      if (!ticksToTop && s.y > 6.1) ticksToTop = i;
+    }); // toward -X
     expect(s.y).toBeGreaterThan(6.1);
     expect(s.x).toBeLessThan(22);
     // stairs should cost a little speed, not most of it: 4 m of run in well under two seconds
@@ -148,10 +176,18 @@ describe('movement', () => {
     let yaw = 0;
     for (let i = 0; i < 900; i++) {
       yaw += rng.range(-0.08, 0.08);
-      inputs.push(cmd(i + 1, {
-        moveX: Math.round(rng.range(-127, 127)), moveZ: Math.round(rng.range(-60, 127)), yaw: quantizeYaw(yaw),
-        buttons: (rng.next() < 0.03 ? Btn.Jump : 0) | (rng.next() < 0.3 ? Btn.Fire : 0) | (rng.next() < 0.2 ? Btn.Sprint : 0) | (rng.next() < 0.1 ? Btn.Crouch : 0),
-      }));
+      inputs.push(
+        cmd(i + 1, {
+          moveX: Math.round(rng.range(-127, 127)),
+          moveZ: Math.round(rng.range(-60, 127)),
+          yaw: quantizeYaw(yaw),
+          buttons:
+            (rng.next() < 0.03 ? Btn.Jump : 0) |
+            (rng.next() < 0.3 ? Btn.Fire : 0) |
+            (rng.next() < 0.2 ? Btn.Sprint : 0) |
+            (rng.next() < 0.1 ? Btn.Crouch : 0),
+        }),
+      );
     }
     const a = fresh(0, 12);
     const b = fresh(0, 12);
@@ -171,7 +207,9 @@ describe('weapons', () => {
       const s = fresh(-28, 15, id);
       s.mag0 = 250; // long magazine so a reload does not interrupt the count
       let shots = 0;
-      run(s, TICK_RATE * 10, { buttons: Btn.Fire }, (r) => { if (r.fired) shots++; });
+      run(s, TICK_RATE * 10, { buttons: Btn.Fire }, (r) => {
+        if (r.fired) shots++;
+      });
       const perMinute = shots * 6;
       expect(Math.abs(perMinute - w.rpm)).toBeLessThanOrEqual(w.rpm * 0.02 + 6);
     }
@@ -180,12 +218,21 @@ describe('weapons', () => {
   it('needs a fresh trigger pull for semi-automatic weapons', () => {
     const s = fresh(-28, 15, WeaponId.Longbow);
     let shots = 0;
-    run(s, 200, { buttons: Btn.Fire }, (r) => { if (r.fired) shots++; });
+    run(s, 200, { buttons: Btn.Fire }, (r) => {
+      if (r.fired) shots++;
+    });
     expect(shots).toBe(1);
     // tapping fires at the bolt rate, not faster
     const t = fresh(-28, 15, WeaponId.Longbow);
     shots = 0;
-    run(t, 300, (i) => ({ buttons: i % 6 < 3 ? Btn.Fire : 0 }), (r) => { if (r.fired) shots++; });
+    run(
+      t,
+      300,
+      (i) => ({ buttons: i % 6 < 3 ? Btn.Fire : 0 }),
+      (r) => {
+        if (r.fired) shots++;
+      },
+    );
     const interval = fireIntervalTicks(WEAPONS[WeaponId.Longbow]!);
     expect(shots).toBeLessThanOrEqual(Math.ceil(300 / interval) + 1);
     expect(shots).toBeGreaterThanOrEqual(Math.floor(300 / (interval + 6)));
@@ -318,10 +365,14 @@ describe('weapons', () => {
     expect(s.slot).toBe(1);
     expect(s.reloadTicks).toBe(0);
     let fired = false;
-    run(s, 5, { buttons: Btn.Sidearm | Btn.Fire }, (res) => { if (res.fired) fired = true; });
+    run(s, 5, { buttons: Btn.Sidearm | Btn.Fire }, (res) => {
+      if (res.fired) fired = true;
+    });
     expect(fired).toBe(false); // still drawing
-    run(s, 40, {buttons: Btn.Sidearm});
-    run(s, 2, { buttons: Btn.Sidearm | Btn.Fire }, (res) => { if (res.fired) fired = true; });
+    run(s, 40, { buttons: Btn.Sidearm });
+    run(s, 2, { buttons: Btn.Sidearm | Btn.Fire }, (res) => {
+      if (res.fired) fired = true;
+    });
     expect(fired).toBe(true);
     expect(s.mag1).toBe(WEAPONS[WeaponId.P9]!.magSize - 1);
     expect(s.mag0).toBe(3);
@@ -330,7 +381,14 @@ describe('weapons', () => {
   it('cooks a grenade while held and throws on release with the remaining fuse', () => {
     const s = fresh();
     let thrown: StepResult | null = null;
-    run(s, 61, (i) => ({ buttons: i < 60 ? Btn.Grenade : 0 }), (r) => { if (r.grenadeThrown) thrown = { ...r } as StepResult; });
+    run(
+      s,
+      61,
+      (i) => ({ buttons: i < 60 ? Btn.Grenade : 0 }),
+      (r) => {
+        if (r.grenadeThrown) thrown = { ...r } as StepResult;
+      },
+    );
     expect(thrown).not.toBeNull();
     expect(thrown!.grenadeFuse).toBe(FUSE_TICKS - 61);
     expect(s.grenades).toBe(GRENADE.perLife - 1);
@@ -342,7 +400,9 @@ describe('weapons', () => {
   it('blows up in the hand when cooked for the whole fuse', () => {
     const s = fresh();
     let fuse = -1;
-    run(s, FUSE_TICKS + 5, { buttons: Btn.Grenade }, (r) => { if (r.grenadeThrown) fuse = r.grenadeFuse; });
+    run(s, FUSE_TICKS + 5, { buttons: Btn.Grenade }, (r) => {
+      if (r.grenadeThrown) fuse = r.grenadeFuse;
+    });
     expect(fuse).toBe(0);
   });
 
@@ -367,7 +427,10 @@ describe('grenade flight', () => {
     let exploded = -1;
     const info = { bounced: false };
     for (let i = 1; i <= FUSE_TICKS + 5; i++) {
-      if (stepGrenade(g, world, info)) { exploded = i; break; }
+      if (stepGrenade(g, world, info)) {
+        exploded = i;
+        break;
+      }
       if (info.bounced) bounces++;
     }
     expect(exploded).toBe(FUSE_TICKS);
@@ -414,7 +477,9 @@ describe('lag compensation history', () => {
 
 describe('input replay (prediction and reconciliation)', () => {
   const script = (i: number): Partial<InputCmd> => ({
-    moveZ: 127, moveX: i % 90 < 45 ? 60 : -60, yaw: quantizeYaw(i * 0.01),
+    moveZ: 127,
+    moveX: i % 90 < 45 ? 60 : -60,
+    yaw: quantizeYaw(i * 0.01),
     buttons: (i % 50 === 10 ? Btn.Jump : 0) | (i % 40 < 12 ? Btn.Fire : 0),
   });
 

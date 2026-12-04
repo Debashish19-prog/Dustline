@@ -42,7 +42,8 @@ export function buildMap(layout: MapLayout, index: number): BuiltMap {
   const hotspots: BuiltMap['hotspots'] = [];
   for (const h of layout.hotspots) {
     hotspots.push({ x: h.pos[0], y: h.pos[1], z: h.pos[2], lane: h.lane });
-    if (layout.mirrorZ && Math.abs(h.pos[2]) > 0.01) hotspots.push({ x: h.pos[0], y: h.pos[1], z: -h.pos[2], lane: h.lane });
+    if (layout.mirrorZ && Math.abs(h.pos[2]) > 0.01)
+      hotspots.push({ x: h.pos[0], y: h.pos[1], z: -h.pos[2], lane: h.lane });
   }
 
   const toAabb = (b: { min: number[]; max: number[] }): Aabb => ({

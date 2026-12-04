@@ -27,9 +27,13 @@ const dir: Vec3 = { x: 0, y: 0, z: 0 };
 /** Sets a grenade flying from an eye position along the aim, with the thrower's velocity added in. */
 export function launchGrenade(
   g: GrenadeState,
-  eyeX: number, eyeY: number, eyeZ: number,
-  yaw: number, pitch: number,
-  ownerVx: number, ownerVz: number,
+  eyeX: number,
+  eyeY: number,
+  eyeZ: number,
+  yaw: number,
+  pitch: number,
+  ownerVx: number,
+  ownerVz: number,
   fuseTicks: number,
 ): void {
   viewDir(yaw, pitch + GRENADE.throwLift, dir);
@@ -106,9 +110,13 @@ export function stepGrenade(g: GrenadeState, world: PhysicsWorld, info?: { bounc
  */
 export function previewGrenade(
   world: PhysicsWorld,
-  eyeX: number, eyeY: number, eyeZ: number,
-  yaw: number, pitch: number,
-  ownerVx: number, ownerVz: number,
+  eyeX: number,
+  eyeY: number,
+  eyeZ: number,
+  yaw: number,
+  pitch: number,
+  ownerVx: number,
+  ownerVz: number,
   fuseTicks: number,
   out: Float32Array,
   every = 3,

@@ -4,13 +4,16 @@ import type { BuiltMap, MapLayout } from './types';
 
 export * from './types';
 export { buildMap } from './build';
+export { collisionMesh, primToWorld } from './geometry';
 export { KIT_NAMES, PrimSink, expandPiece } from './kit';
 
 /** Order here is the map index on the wire. Append only. */
 const LAYOUTS: MapLayout[] = [dustYardJson as unknown as MapLayout];
 
 export const MAP_IDS: readonly string[] = LAYOUTS.map((l) => l.id);
-export const MAP_NAMES: Readonly<Record<string, string>> = Object.fromEntries(LAYOUTS.map((l) => [l.id, l.name]));
+export const MAP_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
+  LAYOUTS.map((l) => [l.id, l.name]),
+);
 export const DEFAULT_MAP = 'dust-yard';
 
 const cache = new Map<string, BuiltMap>();

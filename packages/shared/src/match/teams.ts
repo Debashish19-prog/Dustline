@@ -59,7 +59,8 @@ export function balanceTeams(members: readonly TeamMember[]): Map<number, Team> 
     let team: Team;
     if (count[Team.Blue]! >= cap) team = Team.Red;
     else if (count[Team.Red]! >= cap) team = Team.Blue;
-    else if (total[Team.Blue]! !== total[Team.Red]!) team = total[Team.Blue]! < total[Team.Red]! ? Team.Blue : Team.Red;
+    else if (total[Team.Blue]! !== total[Team.Red]!)
+      team = total[Team.Blue]! < total[Team.Red]! ? Team.Blue : Team.Red;
     else team = count[Team.Blue]! <= count[Team.Red]! ? Team.Blue : Team.Red;
     out.set(m.id, team);
     total[team]! += weight(m);

@@ -29,6 +29,8 @@ export const Msg = {
   Enter: 'enter',
 
   // server → client
+  /** First message after joining or reconnecting: who you are in this room. */
+  Welcome: 'welcome',
   Lobby: 'lobby',
   MatchStart: 'matchStart',
   Scores: 'scores',
@@ -76,6 +78,31 @@ export interface LobbyState {
   players: LobbyPlayer[];
   /** Server time (ms since epoch) when the countdown ends, during the countdown. */
   countdownEndsAt?: number;
+}
+
+export interface WelcomeMsg {
+  /** Your slot in the room. */
+  you: number;
+  code: string;
+  name: string;
+  level: number;
+  /** Progress through the current level, 0–1. */
+  progress: number;
+  /** How long the server holds your place after a dropped connection. */
+  reconnectSec: number;
+}
+
+export interface ScoresMsg {
+  blue: number;
+  red: number;
+  rows: ScoreRow[];
+}
+
+export interface PingMsg {
+  /** Opaque server timestamp to echo back in the pong. */
+  t: number;
+  /** Your smoothed round-trip time in ms, as measured so far. */
+  ping: number;
 }
 
 /** Sent when a match starts, and to anyone who joins or reconnects while one is running. */

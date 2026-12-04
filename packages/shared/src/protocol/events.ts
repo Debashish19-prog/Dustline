@@ -28,7 +28,7 @@ export const KILL_HEADSHOT = 1;
  *   Kill          a killer (or NO_PLAYER), b victim, c weapon, d flags, e distance in metres, f assister
  *   GrenadeThrow  a grenade id, b owner, c fuse ticks, x y z position, vx vy vz velocity
  *   Explosion     a grenade id, b owner, x y z position
- *   Spawn         a player
+ *   Spawn         a player, c view yaw (16-bit) they spawn facing
  *   Melee         a player, b 1 when it connected
  *   Reload        a player
  */
@@ -133,6 +133,9 @@ export function encodeEvent(w: ByteWriter, e: NetEvent, bounds: Aabb): void {
       writePos(w, e.x, e.y, e.z, bounds);
       break;
     case Ev.Spawn:
+      w.u8(e.a);
+      w.u16(e.c);
+      break;
     case Ev.Reload:
       w.u8(e.a);
       break;
@@ -206,6 +209,9 @@ export function decodeEvent(r: ByteReader, into: EventBuffer, bounds: Aabb): boo
       readPos(r, e, bounds);
       break;
     case Ev.Spawn:
+      e.a = r.u8();
+      e.c = r.u16();
+      break;
     case Ev.Reload:
       e.a = r.u8();
       break;

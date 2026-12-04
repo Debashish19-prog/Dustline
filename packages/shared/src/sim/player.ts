@@ -384,7 +384,12 @@ function stepWeapons(s: PlayerState, cmd: InputCmd, out: StepResult): void {
         }
       }
     }
-  } else if (!busy && mag < w.magSize && reserve > 0 && (pressed & Btn.Reload || (mag === 0 && s.fireCd <= 0))) {
+  } else if (
+    !busy &&
+    mag < w.magSize &&
+    reserve > 0 &&
+    (pressed & Btn.Reload || (mag === 0 && s.fireCd <= 0))
+  ) {
     startReload(s, w, out);
   }
 

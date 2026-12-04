@@ -39,7 +39,9 @@ export class PrimSink {
     h: number,
     d: number,
     mat: MaterialId,
-    opts: Partial<Pick<Prim, 'collide' | 'render' | 'instance' | 'noShadow' | 'pitch'>> & { yaw?: number } = {},
+    opts: Partial<Pick<Prim, 'collide' | 'render' | 'instance' | 'noShadow' | 'pitch'>> & {
+      yaw?: number;
+    } = {},
   ): Prim {
     const p: Prim = {
       shape: 'box',
@@ -101,7 +103,11 @@ const sz = (p: MapPiece, i: number, fallback: number): number => p.size?.[i] ?? 
 /** Stable pseudo-random value in [0, 1) for a piece, so dressing looks the same on every machine. */
 function pieceRand(p: MapPiece, salt: number): number {
   return (
-    hash32(Math.round(p.pos[0] * 16), Math.round(Math.abs(p.pos[2]) * 16) + Math.round(p.pos[1] * 4096), salt) / 4294967296
+    hash32(
+      Math.round(p.pos[0] * 16),
+      Math.round(Math.abs(p.pos[2]) * 16) + Math.round(p.pos[1] * 4096),
+      salt,
+    ) / 4294967296
   );
 }
 
@@ -116,7 +122,12 @@ function wallWithOpenings(
   baseY = 0,
 ): void {
   const cuts = openings
-    .map((o) => ({ x0: o[0]! - o[1]! / 2, x1: o[0]! + o[1]! / 2, bottom: o[2] ?? 0, top: (o[2] ?? 0) + (o[3] ?? 2.1) }))
+    .map((o) => ({
+      x0: o[0]! - o[1]! / 2,
+      x1: o[0]! + o[1]! / 2,
+      bottom: o[2] ?? 0,
+      top: (o[2] ?? 0) + (o[3] ?? 2.1),
+    }))
     .sort((a, b) => a.x0 - b.x0);
   let cursor = -w / 2;
   for (const c of cuts) {
@@ -127,8 +138,14 @@ function wallWithOpenings(
     if (c.top < h - 1e-3) s.box(cx, baseY + (c.top + h) / 2, 0, cw, h - c.top, t, mat);
     // a dark wooden frame makes openings read from a distance
     const f = 0.07;
-    s.box(c.x0 + f / 2, baseY + (c.bottom + c.top) / 2, 0, f, c.top - c.bottom, t + 0.04, 'wood_dark', { collide: false, noShadow: true });
-    s.box(c.x1 - f / 2, baseY + (c.bottom + c.top) / 2, 0, f, c.top - c.bottom, t + 0.04, 'wood_dark', { collide: false, noShadow: true });
+    s.box(c.x0 + f / 2, baseY + (c.bottom + c.top) / 2, 0, f, c.top - c.bottom, t + 0.04, 'wood_dark', {
+      collide: false,
+      noShadow: true,
+    });
+    s.box(c.x1 - f / 2, baseY + (c.bottom + c.top) / 2, 0, f, c.top - c.bottom, t + 0.04, 'wood_dark', {
+      collide: false,
+      noShadow: true,
+    });
     s.box(cx, baseY + c.top - f / 2, 0, cw, f, t + 0.04, 'wood_dark', { collide: false, noShadow: true });
     cursor = c.x1;
   }
@@ -164,16 +181,37 @@ function houseFacade(p: MapPiece, s: PrimSink, w: number, h: number, d: number):
         const lz = f.nz !== 0 ? f.nz * out : along;
         const bw = f.nx !== 0 ? 0.05 : ww;
         const bd = f.nz !== 0 ? 0.05 : ww;
-        s.box(lx, wy, lz, bw, wh, bd, isDoor ? 'wood_dark' : 'glass_dark', { collide: false, noShadow: true });
+        s.box(lx, wy, lz, bw, wh, bd, isDoor ? 'wood_dark' : 'glass_dark', {
+          collide: false,
+          noShadow: true,
+        });
         if (!isDoor && r > 0.5) {
           // a shutter hanging open beside the window
           const side = r > 0.75 ? 1 : -1;
           const sl = along + side * (ww / 2 + 0.24);
-          s.box(f.nx !== 0 ? f.nx * (out + 0.02) : sl, wy, f.nz !== 0 ? f.nz * (out + 0.02) : sl, f.nx !== 0 ? 0.05 : 0.45, wh, f.nz !== 0 ? 0.05 : 0.45, 'wood', { collide: false, noShadow: true });
+          s.box(
+            f.nx !== 0 ? f.nx * (out + 0.02) : sl,
+            wy,
+            f.nz !== 0 ? f.nz * (out + 0.02) : sl,
+            f.nx !== 0 ? 0.05 : 0.45,
+            wh,
+            f.nz !== 0 ? 0.05 : 0.45,
+            'wood',
+            { collide: false, noShadow: true },
+          );
         }
         if (!isDoor) {
           // sill
-          s.box(f.nx !== 0 ? f.nx * (out + 0.05) : along, wy - wh / 2 - 0.05, f.nz !== 0 ? f.nz * (out + 0.05) : along, f.nx !== 0 ? 0.16 : ww + 0.2, 0.08, f.nz !== 0 ? 0.16 : ww + 0.2, 'stone', { collide: false, noShadow: true });
+          s.box(
+            f.nx !== 0 ? f.nx * (out + 0.05) : along,
+            wy - wh / 2 - 0.05,
+            f.nz !== 0 ? f.nz * (out + 0.05) : along,
+            f.nx !== 0 ? 0.16 : ww + 0.2,
+            0.08,
+            f.nz !== 0 ? 0.16 : ww + 0.2,
+            'stone',
+            { collide: false, noShadow: true },
+          );
         }
       }
     }
@@ -190,7 +228,10 @@ const KITS: Record<string, Kit> = {
 
   /** Thin decorative ground cover (paving, road). Render only. size: [width, depth]. */
   paving(p, s) {
-    s.box(0, 0.012, 0, sz(p, 0, 10), 0.024, sz(p, 1, 10), p.mat ?? 'stone', { collide: false, noShadow: true });
+    s.box(0, 0.012, 0, sz(p, 0, 10), 0.024, sz(p, 1, 10), p.mat ?? 'stone', {
+      collide: false,
+      noShadow: true,
+    });
   },
 
   /** Solid box: building masses, slabs, lintels, low walls. size: [w, h, d]. */
@@ -223,7 +264,8 @@ const KITS: Record<string, Kit> = {
     const mat = p.mat ?? 'plaster_warm';
     if (p.openings?.length) wallWithOpenings(s, w, h, t, mat, p.openings);
     else s.box(0, h / 2, 0, w, h, t, mat);
-    if (p.facade === 'cap') s.box(0, h + 0.05, 0, w + 0.06, 0.1, t + 0.12, 'stone', { collide: false, noShadow: true });
+    if (p.facade === 'cap')
+      s.box(0, h + 0.05, 0, w + 0.06, 0.1, t + 0.12, 'stone', { collide: false, noShadow: true });
   },
 
   /**
@@ -333,7 +375,9 @@ const KITS: Record<string, Kit> = {
     s.box(0, 1.03, 0, w + 0.1, 0.06, d * 0.5 + 0.1, 'wood_dark', { collide: false, noShadow: true });
     for (const sx of [-1, 1])
       for (const sdz of [-1, 1])
-        s.box(sx * (w / 2 - 0.05), h / 2, sdz * (d / 2 - 0.05), 0.09, h, 0.09, 'wood_dark', { collide: false });
+        s.box(sx * (w / 2 - 0.05), h / 2, sdz * (d / 2 - 0.05), 0.09, h, 0.09, 'wood_dark', {
+          collide: false,
+        });
     // sloped awning, low at the front
     s.box(0, h + 0.05, 0, w + 0.5, 0.05, d + 0.5, cloth, { collide: false, pitch: 0, yaw: 0 });
     s.box(0, h - 0.12, d / 2 + 0.25, w + 0.5, 0.3, 0.04, cloth, { collide: false, noShadow: true });
@@ -370,7 +414,10 @@ const KITS: Record<string, Kit> = {
   /** Cloth canopy stretched overhead. Render only. size: [w, d]. */
   awning(p, s) {
     const cloth = (p.variant as MaterialId | undefined) ?? p.mat ?? 'cloth_sand';
-    s.box(0, 0, 0, sz(p, 0, 4), 0.04, sz(p, 1, 3), cloth, { collide: false, pitch: (sz(p, 2, 0) * Math.PI) / 180 });
+    s.box(0, 0, 0, sz(p, 0, 4), 0.04, sz(p, 1, 3), cloth, {
+      collide: false,
+      pitch: (sz(p, 2, 0) * Math.PI) / 180,
+    });
   },
 
   /** Burnt-out flatbed truck, nose toward local +X. Good mid-street cover. */
@@ -422,7 +469,8 @@ const KITS: Record<string, Kit> = {
         s.box(sx * (span / 2), h / 2, sdz * (d / 2), 0.7, h, 0.7, mat);
         s.box(sx * (span / 2), 0.3, sdz * (d / 2), 1.3, 0.6, 1.3, 'concrete');
       }
-    for (const sdz of [-1, 1]) s.box(0, h - 0.4, sdz * (d / 2), span + 0.7, 0.8, 0.7, mat, { collide: false });
+    for (const sdz of [-1, 1])
+      s.box(0, h - 0.4, sdz * (d / 2), span + 0.7, 0.8, 0.7, mat, { collide: false });
     for (const sx of [-1, 1]) s.box(sx * (span / 2), h * 0.55, 0, 0.5, 0.5, d, mat, { collide: false });
     s.box(span * 0.25, h + 0.6, 0, span * 2.0, 1.2, 1.6, mat, { collide: false });
     s.box(0, h + 2.4, 0, 3.2, 2.4, 2.6, 'metal', { collide: false });
@@ -435,7 +483,8 @@ const KITS: Record<string, Kit> = {
     const r = sz(p, 0, 1.1);
     const h = sz(p, 1, 1.8);
     for (const sx of [-1, 1])
-      for (const sdz of [-1, 1]) s.box(sx * r * 0.6, 0.6, sdz * r * 0.6, 0.12, 1.2, 0.12, 'metal', { collide: false });
+      for (const sdz of [-1, 1])
+        s.box(sx * r * 0.6, 0.6, sdz * r * 0.6, 0.12, 1.2, 0.12, 'metal', { collide: false });
     s.cyl(0, 1.2 + h / 2, 0, r, h, p.mat ?? 'metal_rust');
   },
 

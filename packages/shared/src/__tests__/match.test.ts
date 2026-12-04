@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { MATCH, SCORE, levelFromXp, XP } from '../config/game';
 import { Rng } from '../math/rng';
-import { applyXp, assistsFor, checkMatchEnd, killPoints, outcomeFor, pickMvp, xpForMatch } from '../match/rules';
-import { Team, balanceTeams, canJoinTeam, shuffleTeams, smallerTeam, teamCounts, type TeamMember } from '../match/teams';
+import {
+  applyXp,
+  assistsFor,
+  checkMatchEnd,
+  killPoints,
+  outcomeFor,
+  pickMvp,
+  xpForMatch,
+} from '../match/rules';
+import {
+  Team,
+  balanceTeams,
+  canJoinTeam,
+  shuffleTeams,
+  smallerTeam,
+  teamCounts,
+  type TeamMember,
+} from '../match/teams';
 
 const member = (id: number, team: Team, level = 1, isBot = false): TeamMember => ({ id, team, level, isBot });
 
@@ -43,9 +59,24 @@ describe('scoring', () => {
     expect(assistsFor([0, 0, 0, 80, 100, 0, 0, 0], 4, 3)).toEqual([]);
   });
   it('picks the MVP by score, then kills, then fewer deaths', () => {
-    expect(pickMvp([{ id: 0, score: 900, kills: 9, deaths: 2 }, { id: 1, score: 1200, kills: 8, deaths: 9 }])).toBe(1);
-    expect(pickMvp([{ id: 0, score: 900, kills: 7, deaths: 2 }, { id: 1, score: 900, kills: 8, deaths: 9 }])).toBe(1);
-    expect(pickMvp([{ id: 3, score: 900, kills: 8, deaths: 2 }, { id: 1, score: 900, kills: 8, deaths: 9 }])).toBe(3);
+    expect(
+      pickMvp([
+        { id: 0, score: 900, kills: 9, deaths: 2 },
+        { id: 1, score: 1200, kills: 8, deaths: 9 },
+      ]),
+    ).toBe(1);
+    expect(
+      pickMvp([
+        { id: 0, score: 900, kills: 7, deaths: 2 },
+        { id: 1, score: 900, kills: 8, deaths: 9 },
+      ]),
+    ).toBe(1);
+    expect(
+      pickMvp([
+        { id: 3, score: 900, kills: 8, deaths: 2 },
+        { id: 1, score: 900, kills: 8, deaths: 9 },
+      ]),
+    ).toBe(3);
     expect(pickMvp([])).toBe(-1);
   });
   it('turns score and result into XP and levels', () => {
@@ -110,7 +141,13 @@ describe('team balancing', () => {
     expect(Math.abs(sum[0]! - sum[1]!)).toBeLessThanOrEqual(6);
   });
   it('keeps odd lobbies within one player and spreads humans before bots', () => {
-    const ms = [member(0, Team.Blue, 20), member(1, Team.Blue, 18), member(2, Team.Blue, 10, true), member(3, Team.Blue, 10, true), member(4, Team.Blue, 3)];
+    const ms = [
+      member(0, Team.Blue, 20),
+      member(1, Team.Blue, 18),
+      member(2, Team.Blue, 10, true),
+      member(3, Team.Blue, 10, true),
+      member(4, Team.Blue, 3),
+    ];
     const out = balanceTeams(ms);
     const counts = teamCounts(ms.map((m) => ({ team: out.get(m.id)! })));
     expect(Math.abs(counts[0] - counts[1])).toBe(1);

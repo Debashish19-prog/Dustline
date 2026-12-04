@@ -11,7 +11,12 @@ export interface MatchResult {
  * Team Deathmatch end condition: first to the score limit wins; when the clock runs out the team ahead
  * wins and level scores are a draw.
  */
-export function checkMatchEnd(scoreBlue: number, scoreRed: number, scoreLimit: number, ticksLeft: number): MatchResult {
+export function checkMatchEnd(
+  scoreBlue: number,
+  scoreRed: number,
+  scoreLimit: number,
+  ticksLeft: number,
+): MatchResult {
   if (scoreBlue >= scoreLimit || scoreRed >= scoreLimit) {
     if (scoreBlue === scoreRed) return { over: true, winner: null };
     return { over: true, winner: scoreBlue > scoreRed ? Team.Blue : Team.Red };
@@ -55,7 +60,10 @@ export function pickMvp(rows: readonly MvpCandidate[]): number {
     if (
       !best ||
       r.score > best.score ||
-      (r.score === best.score && (r.kills > best.kills || (r.kills === best.kills && (r.deaths < best.deaths || (r.deaths === best.deaths && r.id < best.id)))))
+      (r.score === best.score &&
+        (r.kills > best.kills ||
+          (r.kills === best.kills &&
+            (r.deaths < best.deaths || (r.deaths === best.deaths && r.id < best.id)))))
     )
       best = r;
   }
@@ -75,9 +83,17 @@ export function xpForMatch(score: number, outcome: Outcome): number {
   return Math.max(0, Math.round(score)) + bonus;
 }
 
-export function applyXp(xpBefore: number, gained: number): { xp: number; levelBefore: number; levelAfter: number; progress: number } {
+export function applyXp(
+  xpBefore: number,
+  gained: number,
+): { xp: number; levelBefore: number; levelAfter: number; progress: number } {
   const before = levelFromXp(xpBefore);
   const xp = xpBefore + gained;
   const after = levelFromXp(xp);
-  return { xp, levelBefore: before.level, levelAfter: after.level, progress: after.need > 0 ? after.into / after.need : 0 };
+  return {
+    xp,
+    levelBefore: before.level,
+    levelAfter: after.level,
+    progress: after.need > 0 ? after.into / after.need : 0,
+  };
 }

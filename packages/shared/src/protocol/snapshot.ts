@@ -72,10 +72,16 @@ export class EntityFrame {
   }
 
   set(
-    slot: number, bounds: Aabb,
-    x: number, y: number, z: number,
-    yawQ: number, pitchQ: number,
-    health: number, flags: number, weapon: number,
+    slot: number,
+    bounds: Aabb,
+    x: number,
+    y: number,
+    z: number,
+    yawQ: number,
+    pitchQ: number,
+    health: number,
+    flags: number,
+    weapon: number,
   ): void {
     const d = this.data;
     const o = slot * ENT_FIELDS;
@@ -225,7 +231,8 @@ export function encodeSnapshot(
     let mask = M_ALL;
     if (bd && baseline!.present & bit) {
       mask = 0;
-      if (d[o + F_X] !== bd[o + F_X] || d[o + F_Y] !== bd[o + F_Y] || d[o + F_Z] !== bd[o + F_Z]) mask |= M_POS;
+      if (d[o + F_X] !== bd[o + F_X] || d[o + F_Y] !== bd[o + F_Y] || d[o + F_Z] !== bd[o + F_Z])
+        mask |= M_POS;
       if (d[o + F_YAW] !== bd[o + F_YAW] || d[o + F_PITCH] !== bd[o + F_PITCH]) mask |= M_ANG;
       if (d[o + F_HEALTH] !== bd[o + F_HEALTH]) mask |= M_HEALTH;
       if (d[o + F_FLAGS] !== bd[o + F_FLAGS]) mask |= M_FLAGS;

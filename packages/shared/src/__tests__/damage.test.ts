@@ -86,7 +86,8 @@ describe('hit zones', () => {
   const hit: PlayerHit = { t: 0, zone: HitZone.Body };
   const H = BODY.standHeight;
   // shooter 10 m away on +Z, firing along -Z at a target standing at the origin
-  const shoot = (y: number, x = 0, height: number = H) => (rayVsPlayer(x, y, 10, 0, 0, -1, 0, 0, 0, height, 100, hit) ? hit.zone : null);
+  const shoot = (y: number, x = 0, height: number = H) =>
+    rayVsPlayer(x, y, 10, 0, 0, -1, 0, 0, 0, height, 100, hit) ? hit.zone : null;
 
   it('classifies head, body and limb by height', () => {
     expect(shoot(H - HITBOX.headDrop)).toBe(HitZone.Head);

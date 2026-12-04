@@ -64,7 +64,9 @@ export class PhysicsWorld {
     for (const p of map.prims) {
       if (!p.collide) continue;
       const desc =
-        p.shape === 'cyl' ? RAPIER.ColliderDesc.cylinder(p.hy, p.hx) : RAPIER.ColliderDesc.cuboid(p.hx, p.hy, p.hz);
+        p.shape === 'cyl'
+          ? RAPIER.ColliderDesc.cylinder(p.hy, p.hx)
+          : RAPIER.ColliderDesc.cuboid(p.hx, p.hy, p.hz);
       desc.setTranslation(p.x, p.y, p.z);
       if (p.rotY !== 0 || p.pitch !== 0) {
         // orientation = yaw about Y applied after pitch about local Z
@@ -82,8 +84,12 @@ export class PhysicsWorld {
     const r = BODY.radius;
     const standHalf = BODY.standHeight / 2 - r;
     const crouchHalf = BODY.crouchHeight / 2 - r;
-    this.probeStand = world.createCollider(RAPIER.ColliderDesc.capsule(standHalf, r).setCollisionGroups(GROUP_QUERY));
-    this.probeCrouch = world.createCollider(RAPIER.ColliderDesc.capsule(crouchHalf, r).setCollisionGroups(GROUP_QUERY));
+    this.probeStand = world.createCollider(
+      RAPIER.ColliderDesc.capsule(standHalf, r).setCollisionGroups(GROUP_QUERY),
+    );
+    this.probeCrouch = world.createCollider(
+      RAPIER.ColliderDesc.capsule(crouchHalf, r).setCollisionGroups(GROUP_QUERY),
+    );
     // slightly slimmer so a player hugging a wall can still stand up
     this.standShape = new RAPIER.Capsule(standHalf, r - 0.03);
 

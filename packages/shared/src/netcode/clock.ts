@@ -23,7 +23,8 @@ export class ServerClock {
       return;
     }
     const err = sample - this.offset;
-    if (err > 250 || err < -500) this.offset = sample; // tab was suspended, or the match restarted
+    if (err > 250 || err < -500)
+      this.offset = sample; // tab was suspended, or the match restarted
     else this.offset += err * (err > 0 ? 0.12 : 0.015);
   }
 

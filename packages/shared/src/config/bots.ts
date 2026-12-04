@@ -63,6 +63,20 @@ export const BOT_TUNING: Readonly<Record<BotDifficulty, BotTuning>> = {
 };
 
 export const BOT_NAMES = [
-  'Brick', 'Juno', 'Marlow', 'Pike', 'Sable', 'Tamsin', 'Vesper', 'Wren',
-  'Calder', 'Dune', 'Ember', 'Flint', 'Gale', 'Harrow', 'Indigo', 'Kestrel',
+  'Brick',
+  'Juno',
+  'Marlow',
+  'Pike',
+  'Sable',
+  'Tamsin',
+  'Vesper',
+  'Wren',
+  'Calder',
+  'Dune',
+  'Ember',
+  'Flint',
+  'Gale',
+  'Harrow',
+  'Indigo',
+  'Kestrel',
 ] as const;

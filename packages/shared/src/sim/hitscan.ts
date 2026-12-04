@@ -14,9 +14,16 @@ export interface PlayerHit {
 
 /** Entry distance of a ray into a sphere, or -1. */
 function raySphere(
-  ox: number, oy: number, oz: number,
-  dx: number, dy: number, dz: number,
-  cx: number, cy: number, cz: number, r: number,
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  cx: number,
+  cy: number,
+  cz: number,
+  r: number,
 ): number {
   const mx = ox - cx;
   const my = oy - cy;
@@ -32,9 +39,17 @@ function raySphere(
 
 /** Entry distance of a ray into an upright capped cylinder centred on (cx, cz) spanning y0..y1, or -1. */
 function rayCylinder(
-  ox: number, oy: number, oz: number,
-  dx: number, dy: number, dz: number,
-  cx: number, cz: number, r: number, y0: number, y1: number,
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  cx: number,
+  cz: number,
+  r: number,
+  y0: number,
+  y1: number,
 ): number {
   let tMin = 0;
   let tMax = Infinity;
@@ -76,9 +91,15 @@ function rayCylinder(
  * Returns true and fills `out` on a hit within maxDist.
  */
 export function rayVsPlayer(
-  ox: number, oy: number, oz: number,
-  dx: number, dy: number, dz: number,
-  px: number, py: number, pz: number,
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  px: number,
+  py: number,
+  pz: number,
   height: number,
   maxDist: number,
   out: PlayerHit,
@@ -101,15 +122,36 @@ export function rayVsPlayer(
     return true;
   }
   const torso = rayCylinder(
-    ox, oy, oz, dx, dy, dz, px, pz,
-    HITBOX.torsoRadius, py + height * HITBOX.torsoBottomFrac, py + height - HITBOX.torsoTopDrop,
+    ox,
+    oy,
+    oz,
+    dx,
+    dy,
+    dz,
+    px,
+    pz,
+    HITBOX.torsoRadius,
+    py + height * HITBOX.torsoBottomFrac,
+    py + height - HITBOX.torsoTopDrop,
   );
   if (torso >= 0 && torso <= maxDist) {
     out.t = torso;
     out.zone = HitZone.Body;
     return true;
   }
-  const limb = rayCylinder(ox, oy, oz, dx, dy, dz, px, pz, HITBOX.limbRadius, py, py + height - HITBOX.limbTopDrop);
+  const limb = rayCylinder(
+    ox,
+    oy,
+    oz,
+    dx,
+    dy,
+    dz,
+    px,
+    pz,
+    HITBOX.limbRadius,
+    py,
+    py + height - HITBOX.limbTopDrop,
+  );
   if (limb >= 0 && limb <= maxDist) {
     out.t = limb;
     out.zone = HitZone.Limb;

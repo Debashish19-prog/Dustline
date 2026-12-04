@@ -17,7 +17,10 @@ describe.each(MAP_IDS)('map %s', (id) => {
   it('has enough spawns at opposite ends', () => {
     expect(map.spawns.blue.length).toBeGreaterThanOrEqual(4);
     expect(map.spawns.red.length).toBeGreaterThanOrEqual(4);
-    const avg = (s: { x: number; z: number }[]) => ({ x: s.reduce((a, p) => a + p.x, 0) / s.length, z: s.reduce((a, p) => a + p.z, 0) / s.length });
+    const avg = (s: { x: number; z: number }[]) => ({
+      x: s.reduce((a, p) => a + p.x, 0) / s.length,
+      z: s.reduce((a, p) => a + p.z, 0) / s.length,
+    });
     const b = avg(map.spawns.blue);
     const r = avg(map.spawns.red);
     expect(Math.hypot(b.x - r.x, b.z - r.z)).toBeGreaterThan(40);
@@ -36,11 +39,12 @@ describe.each(MAP_IDS)('map %s', (id) => {
     }
   });
 
-  it('gives no long sightline from one team\'s spawn area into the other', () => {
+  it("gives no long sightline from one team's spawn area into the other", () => {
     const eye = BODY.eyeStand;
-    for (const a of map.spawns.blue) for (const b of map.spawns.red) {
-      expect(world.lineOfSight(a.x, a.y + eye, a.z, b.x, b.y + eye, b.z)).toBe(false);
-    }
+    for (const a of map.spawns.blue)
+      for (const b of map.spawns.red) {
+        expect(world.lineOfSight(a.x, a.y + eye, a.z, b.x, b.y + eye, b.z)).toBe(false);
+      }
   });
 
   it('keeps hotspots reachable: on the ground and clear', () => {
