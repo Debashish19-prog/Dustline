@@ -4,6 +4,8 @@
  *
  *   pnpm loadtest                         4 rooms x 8 players for 60 s
  *   pnpm loadtest --rooms 6 --seconds 120
+ *   pnpm loadtest --players 1             one connected player a room; the server runs seven Hard bots
+ *                                         in each, which is the most its bot AI ever has to do
  *   pnpm loadtest --url http://host:2567  against a running server (needs DEV_AUTH)
  */
 import { HeadlessPlayer, createRoomHttp } from '@dustline/server/testing';
@@ -26,6 +28,7 @@ interface Health {
 const args = parseArgs(process.argv.slice(2));
 const rooms = num(args, 'rooms', 4);
 const seconds = num(args, 'seconds', 60);
+const perRoom = Math.max(1, Math.min(8, num(args, 'players', 8)));
 const port = num(args, 'port', 2599);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -65,14 +68,17 @@ for (let i = 0; ; i++) {
   }
 }
 console.info = () => {};
-console.log(`Load test: ${rooms} rooms x 8 players for ${seconds} s against ${url}\n`);
+console.log(
+  `Load test: ${rooms} rooms x ${perRoom} connected players${perRoom < 8 ? ` (+${8 - perRoom} server bots)` : ''} for ${seconds} s against ${url}\n`,
+);
 
 const clients: HeadlessPlayer[] = [];
 for (let r = 0; r < rooms; r++) {
   const first = 1000 + r * 10;
-  const code = await createRoomHttp(url, first);
+  // a room with one person in it only starts as a practice room
+  const code = await createRoomHttp(url, first, perRoom === 1);
   const mine: HeadlessPlayer[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < perRoom; i++) {
     const p = new HeadlessPlayer({
       url,
       code,
@@ -85,7 +91,7 @@ for (let r = 0; r < rooms; r++) {
     await p.until(() => p.welcome !== null && p.lobby !== null, 5000, 'the lobby');
     mine.push(p);
   }
-  mine[0]!.send(Msg.Settings, { scoreLimit: 75, timeLimitSec: 900 });
+  mine[0]!.send(Msg.Settings, { scoreLimit: 75, timeLimitSec: 900, fillBots: perRoom < 8, botDifficulty: 'hard' });
   mine[0]!.send(Msg.Start);
   clients.push(...mine);
   // rooms are created a few seconds apart by the rate limit, like real ones would be

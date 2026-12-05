@@ -45,6 +45,12 @@ export function makeBotSeen(): BotSeen {
 
 const sec = (s: number): number => Math.round(s * TICK_RATE);
 
+/** How far from itself a bot looks for cover, nearest first, and in how many directions. */
+const COVER_RINGS = [2, 3.25, 4.5, 6, 8] as const;
+const COVER_DIRECTIONS = 16;
+/** Cover has to hide this much either side of the spot's centre: a body's half width plus a sloppy stop. */
+const COVER_SHOULDER = BODY.radius + 0.15;
+
 /** Distance each weapon type likes to fight at, in metres. */
 const PREFERRED_RANGE: Record<string, number> = {
   shotgun: 5,
@@ -99,6 +105,17 @@ export class BotBrain {
   private jumpTick = -1;
   private crouchUntil = 0;
 
+  // cover
+  private coverUntil = 0;
+  private coverRetryAt = 0;
+  private coverX = 0;
+  private coverY = 0;
+  private coverZ = 0;
+  /** The spot only hides a crouched body. */
+  private coverCrouch = false;
+  private coverReached = false;
+  private readonly coverPath: number[] = [];
+
   // grenade
   private cookUntil = 0;
   private grenadeTried = false;
@@ -147,6 +164,8 @@ export class BotBrain {
       this.burstLeft = 0;
       this.cookUntil = 0;
       this.grenadeTried = false;
+      this.coverUntil = 0;
+      this.coverRetryAt = 0;
       this.stuckAt = t;
       this.stuckX = s.x;
       this.stuckZ = s.z;
@@ -168,6 +187,26 @@ export class BotBrain {
     let moveZ = 0;
     let moving = false;
     let sprint = false;
+
+    // --- cover: break the line of sight when badly hurt, or when caught in a fight with an empty gun ---
+    if ((engaged || remembered) && t >= this.coverUntil && t >= this.coverRetryAt) {
+      const empty = (s.slot === 0 ? s.mag0 : s.mag1) === 0 && (s.slot === 0 ? s.reserve0 : s.reserve1) > 0;
+      const hurt = sense.health < this.tune.coverHealth;
+      if (empty || hurt) {
+        // whether or not a spot turns up, do not look again straight away
+        this.coverRetryAt = t + sec(1.5);
+        const tx = engaged ? tgt.x : this.lastX;
+        const ty = engaged ? tgt.y : this.lastY;
+        const tz = engaged ? tgt.z : this.lastZ;
+        if (this.rng.next() < this.tune.coverChance && this.findCover(s, tx, ty, tz)) {
+          // long enough to reload; when hurt, long enough for health to start coming back
+          this.coverUntil = t + sec(hurt ? 6.5 : 3.2);
+          this.coverRetryAt = this.coverUntil + sec(5);
+          this.hasGoal = false;
+        }
+      }
+    }
+    const covering = t < this.coverUntil;
 
     if (engaged) {
       const tx = tgt.x;
@@ -193,7 +232,14 @@ export class BotBrain {
 
       // --- fight movement ---
       const pref = PREFERRED_RANGE[w.kind] ?? 15;
-      if (dist > pref * 1.35) {
+      if (covering) {
+        // back off to the spot while still facing the enemy; once there, keep low if it is low cover
+        moving = this.moveToCover(s, t);
+        if (moving) {
+          moveX = this.dirX;
+          moveZ = this.dirZ;
+        } else if (this.coverReached && this.coverCrouch) buttons |= Btn.Crouch;
+      } else if (dist > pref * 1.35) {
         this.setGoal(tgt.x, tgt.y, tgt.z, t, sec(1));
         moving = this.followPath(s, t);
         if (moving) {
@@ -261,7 +307,24 @@ export class BotBrain {
         // back to the primary once the fight is over
       } else if (s.slot === 1) buttons |= Btn.Sidearm;
 
-      if (remembered) {
+      if (covering) {
+        // out of sight: run the rest of the way, then wait facing where the enemy was, and reload
+        moving = this.moveToCover(s, t);
+        if (moving) {
+          moveX = this.dirX;
+          moveZ = this.dirZ;
+          wantYaw = yawTo(0, 0, moveX, moveZ);
+          sprint = true;
+        } else {
+          wantYaw = yawTo(s.x, s.z, this.lastX, this.lastZ);
+          if (this.coverReached && this.coverCrouch) buttons |= Btn.Crouch;
+        }
+        const mag = s.slot === 0 ? s.mag0 : s.mag1;
+        if (mag < w.magSize && s.reloadTicks === 0 && t - this.reloadTick > sec(1)) {
+          buttons |= Btn.Reload;
+          this.reloadTick = t;
+        }
+      } else if (remembered) {
         const dx = this.lastX - s.x;
         const dz = this.lastZ - s.z;
         const dist = Math.sqrt(dx * dx + dz * dz);
@@ -444,6 +507,100 @@ export class BotBrain {
     return false;
   }
 
+  /**
+   * Looks for somewhere close that a threat standing at (tx, ty, tz) cannot see: a spot that hides a
+   * standing body if there is one, otherwise one that hides a crouched body. The nearest ring of
+   * candidates that has anything wins, so a bot ducks behind the crate beside it rather than running
+   * across the street. Leaves the spot in coverX/Y/Z and returns true when there is one it can walk to.
+   */
+  private findCover(s: PlayerState, tx: number, ty: number, tz: number): boolean {
+    const eye = ty + BODY.eyeStand;
+    const hidden = (x: number, y: number, z: number): boolean => !this.world.lineOfSight(tx, eye, tz, x, y, z);
+    // start with the direction straight away from the threat and fan out from there
+    const away = Math.atan2(s.x - tx, s.z - tz);
+    for (const radius of COVER_RINGS) {
+      let best = Infinity;
+      for (let i = 0; i < COVER_DIRECTIONS; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const a = away + side * Math.ceil(i / 2) * ((Math.PI * 2) / COVER_DIRECTIONS);
+        const cx = s.x + Math.sin(a) * radius;
+        const cz = s.z + Math.cos(a) * radius;
+        const p = this.nav.closest(cx, s.y, cz);
+        if (!p || Math.abs(p.y - s.y) > 1.2) continue;
+        if ((p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz) > 1) continue;
+        // never toward the threat's feet
+        const far = Math.hypot(p.x - tx, p.z - tz);
+        if (far < 4) continue;
+        // the whole width of a body has to be out of sight, not just its middle
+        const ox = (-(p.z - tz) / far) * COVER_SHOULDER;
+        const oz = ((p.x - tx) / far) * COVER_SHOULDER;
+        const column = (h: number): boolean =>
+          hidden(p.x, p.y + h, p.z) && hidden(p.x + ox, p.y + h, p.z + oz) && hidden(p.x - ox, p.y + h, p.z - oz);
+        if (!column(BODY.crouchHeight - 0.1) || !column(0.45)) continue;
+        const high = column(BODY.standHeight - 0.1) && column(BODY.standHeight * 0.62);
+        // it has to be somewhere the bot can walk to, all the way
+        const n = this.nav.findPath(s.x, s.y, s.z, p.x, p.y, p.z, this.coverPath);
+        if (n === 0) continue;
+        const ex = this.coverPath[n * 3 - 3]! - p.x;
+        const ez = this.coverPath[n * 3 - 1]! - p.z;
+        if (ex * ex + ez * ez > 0.09) continue;
+        let walk = 0;
+        for (let k = 1; k < n; k++) {
+          walk += Math.hypot(
+            this.coverPath[k * 3]! - this.coverPath[k * 3 - 3]!,
+            this.coverPath[k * 3 + 2]! - this.coverPath[k * 3 - 1]!,
+          );
+        }
+        // a spot round the far side of a building is no use to someone being shot at now
+        if (walk > radius * 2 + 3) continue;
+        const cost = walk + (high ? 0 : 2);
+        if (cost < best) {
+          best = cost;
+          this.coverX = p.x;
+          this.coverY = p.y;
+          this.coverZ = p.z;
+          this.coverCrouch = !high;
+        }
+      }
+      if (best < Infinity) {
+        this.coverReached = false;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Steers toward the chosen cover. False once the bot is standing on it (coverReached is then set), and
+   * also when it cannot get there, in which case the cover is given up and the bot goes back to fighting.
+   */
+  private moveToCover(s: PlayerState, t: number): boolean {
+    const dx = this.coverX - s.x;
+    const dz = this.coverZ - s.z;
+    const d2 = dx * dx + dz * dz;
+    // close enough counts as there, and a little drift afterwards does not send it shuffling back
+    if (d2 < (this.coverReached ? 0.2 : 0.03)) {
+      this.coverReached = true;
+      return false;
+    }
+    this.coverReached = false;
+    if (d2 > 0.8) {
+      this.setGoal(this.coverX, this.coverY, this.coverZ, t, sec(2));
+      if (this.followPath(s, t)) return true;
+      // a route ends half a metre short of its last point; anything further off than that is no route
+      if (d2 > 2.25) {
+        this.coverUntil = t;
+        this.coverRetryAt = t + sec(1.5);
+        return false;
+      }
+    }
+    // the last stretch: straight at it
+    const inv = 1 / Math.sqrt(d2);
+    this.dirX = dx * inv;
+    this.dirZ = dz * inv;
+    return true;
+  }
+
   private pickPatrolGoal(sense: BotSense, t: number): void {
     const hs = this.map.hotspots;
     if (hs.length === 0) return;
@@ -495,6 +652,10 @@ export class BotBrain {
         this.pathLen = 0;
         this.stuckCount = 0;
         this.lastSeenTick = -100000;
+        if (t < this.coverUntil) {
+          this.coverUntil = t;
+          this.coverRetryAt = t + sec(1.5);
+        }
       } else {
         this.pathLen = 0;
         this.repathAt = t;

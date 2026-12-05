@@ -17,7 +17,8 @@ mentioned here lives in `packages/shared/src/config/`, so changing one is a one-
   tracked with SQLite's `user_version`. Drizzle is used for every query. This avoids a separate migration
   step at deploy time for a schema of three tables.
 - **Reference images.** `docs/references/03-match-hud.png` was missing from the folder; the HUD was built
-  from the `#s3` section of `ui-mockups.html`, which is the source of that image. The three files named
+  from the `#s3` section of `ui-mockups.html`, which is the source of that image, and the image has
+  since been regenerated from that section. The three files named
   `image.png`, `image copy.png` and `image copy 2.png` in that folder are screenshots of an existing
   commercial game. They were not used for layout, art or anything else, and can be deleted.
 
@@ -197,8 +198,18 @@ mentioned here lives in `packages/shared/src/config/`, so changing one is a one-
   a player lacks: they see within a field of view and a distance, need a clear line, react after a
   delay, and aim with an error that is re-rolled several times a second.
 - **Difficulty** changes reaction time (0.55, 0.32, 0.18 s), aim error, how fast aim closes on a target,
-  burst length, how far they notice enemies and how often they strafe and throw grenades. The numbers
+  burst length, how far they notice enemies, how often they strafe and throw grenades, and how readily
+  they take cover. The numbers
   are in `packages/shared/src/config/bots.ts`.
+- **Taking cover.** The brief says bots take cover and does not say when. A bot looks for cover in two
+  cases: its health is below a threshold (25, 40, 50 by difficulty), or its magazine is empty while an
+  enemy is in view or was a moment ago. It then acts on that with a probability (0.3, 0.7, 0.95), rolled
+  again every 1.5 s while the reason lasts, so Easy bots are slow to hide and Hard bots do it at once. Cover is the nearest spot within
+  8 m that it can walk to and where the enemy's eye cannot see any of the width of a body, standing if
+  there is such a spot and crouched otherwise. The bot backs into it facing the enemy, reloads, and
+  stays 6.5 s when hurt (health starts to come back after 5 s) or 3.2 s when only reloading; it does not
+  look for cover again for 5 s after leaving. Cover is judged against where the enemy is at that moment:
+  an enemy who walks round the corner finds the bot there, and the bot fights from where it stands.
 - **Bot names are invented call-signs**, and bots are marked with an icon in the lobby and on the
   scoreboard.
 

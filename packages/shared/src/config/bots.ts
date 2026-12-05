@@ -21,6 +21,10 @@ export interface BotTuning {
   strafe: number;
   /** Chance to throw a grenade when an enemy is seen at medium range. */
   grenadeChance: number;
+  /** Below this much health a bot in a fight looks for cover. */
+  coverHealth: number;
+  /** Chance that it does, each time it has a reason to (hurt, or caught with an empty gun). */
+  coverChance: number;
 }
 
 export const BOT_TUNING: Readonly<Record<BotDifficulty, BotTuning>> = {
@@ -35,6 +39,8 @@ export const BOT_TUNING: Readonly<Record<BotDifficulty, BotTuning>> = {
     halfFov: 0.9,
     strafe: 0.3,
     grenadeChance: 0.03,
+    coverHealth: 25,
+    coverChance: 0.3,
   },
   normal: {
     reaction: 0.32,
@@ -47,6 +53,8 @@ export const BOT_TUNING: Readonly<Record<BotDifficulty, BotTuning>> = {
     halfFov: 1.05,
     strafe: 0.6,
     grenadeChance: 0.07,
+    coverHealth: 40,
+    coverChance: 0.7,
   },
   hard: {
     reaction: 0.18,
@@ -59,6 +67,8 @@ export const BOT_TUNING: Readonly<Record<BotDifficulty, BotTuning>> = {
     halfFov: 1.2,
     strafe: 0.9,
     grenadeChance: 0.12,
+    coverHealth: 50,
+    coverChance: 0.95,
   },
 };
 

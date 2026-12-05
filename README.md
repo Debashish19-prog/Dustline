@@ -160,10 +160,10 @@ Everything comes from `.env` (see `.env.example`).
 | Command | What it does |
 |---|---|
 | `pnpm check` | Lint, type-check, unit tests and a production build. Run this before committing. |
-| `pnpm test` | Unit tests and the netcode harness: damage, recoil, snapshots, input replay, scoring, maps, bots, and whole matches played by headless clients over a simulated bad network. |
+| `pnpm test` | Unit tests: damage, recoil, snapshots, input replay, scoring, maps, bots, rooms, sign-in, the Telegram bot, and whole matches played by bots and by headless clients. |
 | `pnpm e2e` | Browser smoke test: menus, a practice match played to the results screen, two players in one lobby. Uses software rendering, so it runs without a GPU. Set `PW_CHROME_PATH` to use an installed Chrome. |
-| `pnpm harness` | The netcode harness on its own, with the network conditions as options. |
-| `pnpm loadtest` | Fills four rooms with eight players each and reports the cost of a server tick. |
+| `pnpm harness` | The netcode harness: a match played by headless clients over a simulated bad connection (100 ms ping, 20 ms jitter, 2% loss unless told otherwise). |
+| `pnpm loadtest` | Fills four rooms with eight players each and reports the cost of a server tick. `--players 1` fills them with bots instead. |
 | `pnpm perf` | Runs the camera fly-through of every map on every graphics preset in headless Chrome and prints frame times, draw calls and triangles. `--gpu` uses the machine's GPU. |
 | `pnpm maps` | Prints what each map contains and redraws the plans in `docs/maps/`. |
 | `pnpm build-assets` | Builds art from `assets-src/` into the client (WebP textures, compressed models). There is nothing to build today: everything is generated in code. |
