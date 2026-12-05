@@ -27,7 +27,7 @@ cloudflared tunnel --url http://localhost:5173
 ```
 
 Open the `https://…` address it prints, with `/?dev=1&user=1` added, on the phone, and turn it sideways.
-The README has the details and the Telegram set-up. Each report below says what to look at once it is open.
+[docs/DEVELOPMENT.md](../DEVELOPMENT.md) has the details and the Telegram set-up. Each report below says what to look at once it is open.
 
 ## Where the code for each milestone is
 

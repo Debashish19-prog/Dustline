@@ -52,6 +52,11 @@ async function start(): Promise<void> {
     if (params.has('debug')) setTimeout(() => console.info(`[boot] ${bootReport()}`), 8000);
   });
   if (import.meta.env.DEV) (window as unknown as { __app?: unknown }).__app = app;
+  if (import.meta.env.DEV && params.has('autopilot')) {
+    // plays the local player through the touch controls, for recording gameplay (pnpm record)
+    const { startAutopilot } = await import('./dev/autopilot');
+    startAutopilot(params);
+  }
 }
 
 start().catch((e: unknown) => {

@@ -29,7 +29,7 @@ having seen it work. Expect to find something when it first meets the real thing
 
 ## How to try it
 
-Follow "Set up the Telegram bot" in the README, with a tunnel address as the Mini App's URL. Then, in a
+Follow "Set up the Telegram bot" in [docs/DEVELOPMENT.md](../DEVELOPMENT.md), with a tunnel address as the Mini App's URL. Then, in a
 group with the bot: `/play`, tap **Join match**, and work through the first two sections of
 `docs/DEVICE_TESTS.md`.
 

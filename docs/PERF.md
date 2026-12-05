@@ -143,7 +143,7 @@ down and 0.9 KB/s up per player.
 
 ## Measuring on a phone
 
-1. Get the game onto an `https` address the phone can reach (README, "Try it on a phone").
+1. Get the game onto an `https` address the phone can reach ([DEVELOPMENT.md](DEVELOPMENT.md), "Try it on a phone").
 2. Open that address with `/?perf=1` added. It needs no sign-in and works inside Telegram or in the
    phone's browser. Turn the phone sideways and leave it alone for about three minutes.
 3. The table that appears is the one above. Copy it into `docs/DEVICE_TESTS.md` with the phone's name.

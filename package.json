@@ -25,6 +25,7 @@
     "build-assets": "tsx tools/build-assets.ts",
     "perf": "tsx tools/perf.ts",
     "maps": "tsx tools/map-tool.ts",
+    "record": "tsx tools/record-gameplay.ts",
     "e2e": "playwright test",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
