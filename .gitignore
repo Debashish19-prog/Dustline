@@ -15,3 +15,5 @@ test-results/
 .DS_Store
 # raw art sources stay out of git; only built assets are committed
 assets-src/
+# screenshots of other games kept locally for comparison: never published, never used as references
+docs/references/image*.png

@@ -32,6 +32,6 @@ Open the `https://…` address it prints, with `/?dev=1&user=1` added, on the ph
 ## Where the code for each milestone is
 
 The work was not committed one milestone at a time. The server side of milestones 3, 4 and 8 is in
-commit `13e0572`, the whole browser client (milestones 2, 5, 6 and 7) is in `06fae67`, milestone 9 is in
-`089c337`, and milestone 10 is in `0c11cce` and the commit after it (which also adds the bots' cover
-behaviour, part of milestone 8). Milestone 1 is `2ba89ac`.
+commit `42e911e`, the whole browser client (milestones 2, 5, 6 and 7) is in `809d73c`, milestone 9 is in
+`72f1fb6`, and milestone 10 is in `1757996` and the commit after it (which also adds the bots' cover
+behaviour, part of milestone 8). Milestone 1 is `379ee44`.

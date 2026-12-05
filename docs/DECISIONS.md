@@ -18,9 +18,9 @@ mentioned here lives in `packages/shared/src/config/`, so changing one is a one-
   step at deploy time for a schema of three tables.
 - **Reference images.** `docs/references/03-match-hud.png` was missing from the folder; the HUD was built
   from the `#s3` section of `ui-mockups.html`, which is the source of that image, and the image has
-  since been regenerated from that section. The three files named
-  `image.png`, `image copy.png` and `image copy 2.png` in that folder are screenshots of an existing
-  commercial game. They were not used for layout, art or anything else, and can be deleted.
+  since been regenerated from that section. Three screenshots of an
+  existing commercial game that were also in that folder were not used for layout, art or anything
+  else. They are not part of this repository (`.gitignore` keeps them out).
 
 ## Simulation
 
